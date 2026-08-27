@@ -1,0 +1,89 @@
+import axios from 'axios';
+import { clearSession, getAccessToken, getJudgeAccessToken, getJudgeProfile, getJudgeRefreshToken, getModelistRefreshToken, setJudgeSession, setModelistSession } from './auth.js';
+
+export const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:4000/api',
+  withCredentials: true,
+});
+
+api.interceptors.request.use((config) => {
+  const token = getAccessToken();
+
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+
+  return config;
+});
+
+export const judgeApi = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:4000/api',
+  withCredentials: true,
+});
+
+judgeApi.interceptors.request.use((config) => {
+  const token = getJudgeAccessToken();
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+let judgeRefreshPromise = null;
+
+judgeApi.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const original = error.config;
+    if (error.response?.status !== 401 || original._retry) return Promise.reject(error);
+    original._retry = true;
+    try {
+      if (!judgeRefreshPromise) {
+        const refreshToken = getJudgeRefreshToken();
+        judgeRefreshPromise = judgeApi.post('/judge-auth/refresh', refreshToken ? { refreshToken } : {}, { _retry: true }).finally(() => { judgeRefreshPromise = null; });
+      }
+      const { data } = await judgeRefreshPromise;
+      if (data.judge) setJudgeSession(data.accessToken, data.judge, data.event, data.refreshToken);
+      original.headers.Authorization = `Bearer ${data.accessToken}`;
+      return judgeApi(original);
+    } catch {
+      clearSession();
+      return Promise.reject(error);
+    }
+  }
+);
+
+let refreshPromise = null;
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const original = error.config;
+
+    if (error.response?.status !== 401 || original._retry) {
+      return Promise.reject(error);
+    }
+
+    original._retry = true;
+
+    try {
+      if (!refreshPromise) {
+        const endpoint = getJudgeProfile() ? '/judge-auth/refresh' : '/modelist-auth/refresh';
+        const refreshToken = getJudgeProfile() ? getJudgeRefreshToken() : getModelistRefreshToken();
+        refreshPromise = api.post(endpoint, refreshToken ? { refreshToken } : {}, { _retry: true }).finally(() => { refreshPromise = null; });
+      }
+
+      const { data } = await refreshPromise;
+
+      if (data.modelist) {
+        setModelistSession(data.accessToken, data.modelist, data.refreshToken);
+      } else if (data.judge) {
+        setJudgeSession(data.accessToken, data.judge, data.event, data.refreshToken);
+      }
+
+      original.headers.Authorization = `Bearer ${data.accessToken}`;
+      return api(original);
+    } catch {
+      clearSession();
+      return Promise.reject(error);
+    }
+  }
+);

@@ -1,0 +1,18 @@
+import mongoose from 'mongoose';
+
+const modelistSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    email: { type: String, lowercase: true, trim: true, unique: true, sparse: true },
+    phone: { type: String, trim: true, unique: true, sparse: true },
+    passwordHash: { type: String, select: false },
+    city: { type: String, trim: true },
+    state: { type: String, trim: true },
+    country: { type: String, trim: true },
+    club: { type: String, trim: true },
+    systemRole: { type: String, enum: ['super_admin', 'admin', 'modelist'], default: 'modelist' },
+  },
+  { timestamps: true }
+);
+
+export const Modelist = mongoose.model('Modelist', modelistSchema);

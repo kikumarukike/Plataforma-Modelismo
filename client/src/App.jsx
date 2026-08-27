@@ -1,0 +1,84 @@
+import { CalendarDays, ClipboardCheck, Medal, ShieldCheck, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { api } from './api.js';
+import { getModelistProfile, getModelistRefreshToken, onSessionChange, setModelistSession } from './auth.js';
+import { Shell } from './main.jsx';
+import { AdminPage } from './pages/AdminPage.jsx';
+import { CheckInPage } from './pages/CheckInPage.jsx';
+import { JudgeLoginPage } from './pages/JudgeLoginPage.jsx';
+import { JudgeWorkbenchPage } from './pages/JudgeWorkbenchPage.jsx';
+import { ModelistAccountPage } from './pages/ModelistAccountPage.jsx';
+import { RegistrationPage } from './pages/RegistrationPage.jsx';
+import { StaffRegistrationPage } from './pages/StaffRegistrationPage.jsx';
+
+function RequireAuth({ children, requireRole }) {
+  const [status, setStatus] = useState(() => getModelistProfile() ? 'ok' : 'checking');
+  const [profile, setProfile] = useState(getModelistProfile);
+
+  useEffect(() => {
+    const unsub = onSessionChange(() => {
+      const p = getModelistProfile();
+      setProfile(p);
+      setStatus(p ? 'ok' : 'denied');
+    });
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    if (status !== 'checking') return;
+    const refreshToken = getModelistRefreshToken();
+    api.post('/modelist-auth/refresh', refreshToken ? { refreshToken } : {}, { _retry: true })
+      .then(({ data }) => {
+        setModelistSession(data.accessToken, data.modelist, data.refreshToken);
+        setProfile(data.modelist);
+        setStatus('ok');
+      })
+      .catch(() => setStatus('denied'));
+  }, [status]);
+
+  if (status === 'checking') return null;
+  if (status === 'denied') return <Navigate to="/" replace />;
+
+  if (requireRole && !requireRole(profile)) return <Navigate to="/" replace />;
+
+  return children;
+}
+
+function HomePage() {
+  return (
+    <Shell>
+      <section className="hero">
+        <p className="badge">Registro y jueceo inspirado en IPMS</p>
+        <h1>Organiza concursos de modelismo con menos caos y más justicia.</h1>
+        <p>Registra modelistas, confirma únicamente los modelos que llegan al evento, asigna jueces elegibles de forma equilibrada, anonimiza las entradas y calcula ganadores por categoría con preselección y puntuación por criterios.</p>
+        <div className="actions">
+          <Link to="/register"><button>Registrar un modelo</button></Link>
+          <Link to="/admin"><button className="secondary">Administrar evento</button></Link>
+        </div>
+      </section>
+      <section className="grid" style={{ marginTop: '1rem' }}>
+        <div className="card"><CalendarDays /><h3>Eventos y categorías</h3><p>Crea disciplinas por evento como Gundam, aviones, tanques, autos, barcos y más.</p></div>
+        <div className="card"><Users /><h3>Jueces equilibrados</h3><p>Asigna jueces de la forma más pareja posible, respetando conflictos y disciplinas aptas.</p></div>
+        <div className="card"><ShieldCheck /><h3>Jueceo anónimo</h3><p>Las pantallas de jueces ocultan la identidad del modelista y muestran sólo la información del modelo y el código de registro.</p></div>
+        <div className="card"><ClipboardCheck /><h3>Jueceo en dos pasos</h3><p>Los jueces preseleccionan cinco entradas y después califican finalistas con criterios estilo IPMS.</p></div>
+        <div className="card"><Medal /><h3>Resultados</h3><p>Calcula posiciones por categoría sin exponer las calificaciones individuales de los jueces.</p></div>
+      </section>
+    </Shell>
+  );
+}
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/register" element={<RegistrationPage />} />
+      <Route path="/modelist-account" element={<ModelistAccountPage />} />
+      <Route path="/admin" element={<RequireAuth requireRole={(p) => ['super_admin', 'admin'].includes(p?.systemRole)}><AdminPage /></RequireAuth>} />
+      <Route path="/staff-registration" element={<RequireAuth requireRole={(p) => ['super_admin', 'admin'].includes(p?.systemRole) || p?.isEventAdmin}><StaffRegistrationPage /></RequireAuth>} />
+      <Route path="/check-in/:eventId" element={<CheckInPage />} />
+      <Route path="/judge-login" element={<JudgeLoginPage />} />
+      <Route path="/judge" element={<JudgeWorkbenchPage />} />
+    </Routes>
+  );
+}
