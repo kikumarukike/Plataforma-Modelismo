@@ -321,6 +321,7 @@ export function AdminPage() {
             <div className="grid">
               <label>Nombre<input name="name" required /></label>
               <label>Fecha<input name="date" type="date" required /></label>
+              <label>Número de jueces<input name="judgesCount" type="number" min="1" defaultValue={3} required /></label>
             </div>
             <label>Sede<input name="location" required /></label>
             <button>Crear evento</button>
@@ -354,7 +355,7 @@ export function AdminPage() {
             <CollapsibleSection title="Disciplinas" defaultOpen={false}>
               {disciplines.length > 0 && (
                 <table className="table" style={{ marginBottom: '1.25rem' }}>
-                  <thead><tr><th>Nombre</th><th>Descripción</th><th>Jueces</th><th></th></tr></thead>
+                  <thead><tr><th>Nombre</th><th>Descripción</th><th></th></tr></thead>
                   <tbody>
                     {disciplines.map((d) => {
                       const isEditing = editingDisc?._id === d._id;
@@ -368,32 +369,12 @@ export function AdminPage() {
                             ? <input value={editingDisc.description} onChange={(e) => setEditingDisc({ ...editingDisc, description: e.target.value })} style={{ width: '100%' }} />
                             : <span style={{ color: 'var(--muted)' }}>{d.description || '—'}</span>}
                           </td>
-                          <td>
-                            {isEditing ? (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                                <input type="number" min="1" value={editingDisc.judgesCount} onChange={(e) => setEditingDisc({ ...editingDisc, judgesCount: Number(e.target.value) })} style={{ width: '5rem' }} />
-                                <button type="button" className="secondary compact" style={{ fontSize: '0.75rem' }} onClick={() => setShowDiscWeights((v) => !v)}>
-                                  {showDiscWeights ? '▲' : '▼'} Pesos
-                                </button>
-                                {showDiscWeights && (
-                                  <div style={{ display: 'grid', gap: '0.3rem', background: 'var(--surface, #f8fafc)', border: '1px solid var(--border)', borderRadius: 6, padding: '0.5rem', minWidth: 180 }}>
-                                    {['basicConstruction', 'painting', 'detailing', 'presentation'].map((k) => (
-                                      <label key={k} style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '0.3rem', alignItems: 'center', fontSize: '0.78rem' }}>
-                                        {{ basicConstruction: 'Construcción', painting: 'Pintura', detailing: 'Detallado', presentation: 'Presentación' }[k]}
-                                        <input type="number" min="0" step="0.1" value={editingDisc.scoringWeights?.[k] ?? 1} onChange={(e) => setEditingDisc({ ...editingDisc, scoringWeights: { ...editingDisc.scoringWeights, [k]: Number(e.target.value) } })} style={{ width: '4rem' }} />
-                                      </label>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-                            ) : d.judgesCount ?? 3}
-                          </td>
                           <td style={{ whiteSpace: 'nowrap', display: 'flex', gap: '0.4rem' }}>
                             {isEditing ? (
                               <>
                                 <button type="button" className="secondary compact" onClick={async () => {
                                   try {
-                                    await api.patch(`/events/${eventId}/disciplines/${d._id}`, { name: editingDisc.name, description: editingDisc.description, judgesCount: editingDisc.judgesCount, scoringWeights: editingDisc.scoringWeights });
+                                    await api.patch(`/events/${eventId}/disciplines/${d._id}`, { name: editingDisc.name, description: editingDisc.description, scoringWeights: editingDisc.scoringWeights });
                                     setEditingDisc(null);
                                     setShowDiscWeights(false);
                                     load();
@@ -404,7 +385,7 @@ export function AdminPage() {
                               </>
                             ) : (
                               <>
-                                <button type="button" className="secondary compact" onClick={() => { setEditingDisc({ _id: d._id, name: d.name, description: d.description || '', judgesCount: d.judgesCount ?? 3, scoringWeights: { basicConstruction: d.scoringWeights?.basicConstruction ?? 1, painting: d.scoringWeights?.painting ?? 1, detailing: d.scoringWeights?.detailing ?? 1, presentation: d.scoringWeights?.presentation ?? 1 } }); setShowDiscWeights(false); }}>Editar</button>
+                                <button type="button" className="secondary compact" onClick={() => { setEditingDisc({ _id: d._id, name: d.name, description: d.description || '', scoringWeights: { basicConstruction: d.scoringWeights?.basicConstruction ?? 1, painting: d.scoringWeights?.painting ?? 1, detailing: d.scoringWeights?.detailing ?? 1, presentation: d.scoringWeights?.presentation ?? 1 } }); setShowDiscWeights(false); }}>Editar</button>
                                 <button type="button" className="secondary compact" style={{ color: '#dc2626' }} onClick={async () => {
                                   const affectedCats = (selectedEvent?.categories || []).filter((c) => c.discipline === d._id).length;
                                   const msg = affectedCats > 0
@@ -428,7 +409,6 @@ export function AdminPage() {
               <form className="form" onSubmit={createDiscipline}>
                 <label>Nombre<input name="name" placeholder="Gundam" required /></label>
                 <label>Descripción<textarea name="description" /></label>
-                <label>Número de jueces<input name="judgesCount" type="number" min="1" defaultValue={3} required /></label>
                 <div>
                   <button type="button" className="secondary compact" style={{ fontSize: '0.8rem', marginBottom: '0.5rem' }} onClick={() => setShowCreateWeights((v) => !v)}>
                     {showCreateWeights ? '▲' : '▼'} Configuración avanzada de puntaje

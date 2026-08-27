@@ -11,7 +11,6 @@ const disciplineSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     description: { type: String, trim: true },
-    judgesCount: { type: Number, default: 3, min: 1 },
     scoringWeights: { type: scoringWeightsSchema, default: () => ({}) },
   },
   { timestamps: true }
@@ -33,6 +32,7 @@ const eventSchema = new mongoose.Schema(
     location: { type: String, required: true, trim: true },
     registrationOpen: { type: Boolean, default: true },
     judgingOpen: { type: Boolean, default: false },
+    judgesCount: { type: Number, default: 3, min: 1 },
     disciplines: [disciplineSchema],
     categories: [categorySchema],
     judges: [

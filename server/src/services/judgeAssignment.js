@@ -3,7 +3,7 @@ import { Event } from '../models/Event.js';
 import { JudgeAssignment } from '../models/JudgeAssignment.js';
 import { Modelist } from '../models/Modelist.js';
 
-export async function assignJudgesForEvent(eventId) {
+export async function assignJudgesForEvent(eventId, judgesCountOverride) {
   const event = await Event.findById(eventId).lean();
 
   if (!event) {
@@ -18,7 +18,8 @@ export async function assignJudgesForEvent(eventId) {
   const entries = await Entry.find({ event: eventId }).lean();
   const checkedInEntries = entries.filter((e) => e.checkedIn);
 
-  const disciplineById = new Map(event.disciplines.map((d) => [String(d._id), d]));
+  const judgesPerCategory =
+    Number(judgesCountOverride) > 0 ? Number(judgesCountOverride) : (event.judgesCount || 3);
 
   const entriesPerCategory = new Map();
   for (const category of event.categories) {
@@ -52,8 +53,6 @@ export async function assignJudgesForEvent(eventId) {
       .filter((judge) => !participatingModelists.has(String(judge._id)))
       .sort((a, b) => modelLoadPerJudge.get(String(a._id)) - modelLoadPerJudge.get(String(b._id)));
 
-    const discipline = disciplineById.get(String(category.discipline));
-    const judgesPerCategory = discipline?.judgesCount ?? 3;
     const selectedJudges = eligibleJudges.slice(0, judgesPerCategory);
 
     for (const judge of selectedJudges) {

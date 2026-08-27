@@ -115,7 +115,6 @@ eventsRouter.patch('/:eventId/disciplines/:disciplineId', requireAuth, requireRo
 
     if (req.body.name !== undefined) discipline.name = req.body.name.trim();
     if (req.body.description !== undefined) discipline.description = req.body.description;
-    if (req.body.judgesCount !== undefined) discipline.judgesCount = Number(req.body.judgesCount);
     if (req.body.scoringWeights !== undefined) discipline.scoringWeights = req.body.scoringWeights;
     await event.save();
     res.json(event);
@@ -283,7 +282,7 @@ eventsRouter.patch('/:eventId/entries/:entryId/check-in', requireAuth, requireEv
 
 eventsRouter.post('/:eventId/assign-judges', requireAuth, requireRole('modelist'), requireEventAdmin(), async (req, res, next) => {
   try {
-    const assignments = await assignJudgesForEvent(req.params.eventId, req.body.judgesPerCategory || 3);
+    const assignments = await assignJudgesForEvent(req.params.eventId, req.body.judgesPerCategory);
     res.status(201).json(assignments);
   } catch (error) {
     next(error);
