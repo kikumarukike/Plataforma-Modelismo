@@ -226,14 +226,9 @@ export function AdminPage() {
     event.preventDefault();
     const formElement = event.currentTarget;
     try {
-      const raw = Object.fromEntries(new FormData(formElement));
-      const { w_basicConstruction, w_painting, w_detailing, w_presentation, ...rest } = raw;
-      const scoringWeights = showCreateWeights
-        ? { basicConstruction: Number(w_basicConstruction) || 1, painting: Number(w_painting) || 1, detailing: Number(w_detailing) || 1, presentation: Number(w_presentation) || 1 }
-        : undefined;
-      await api.post(`/events/${eventId}/disciplines`, { ...rest, ...(scoringWeights ? { scoringWeights } : {}) });
+      const rest = Object.fromEntries(new FormData(formElement));
+      await api.post(`/events/${eventId}/disciplines`, rest);
       formElement.reset();
-      setShowCreateWeights(false);
       load();
     } catch (err) {
       setToast(err.response?.data?.message || 'No se pudo agregar la disciplina.');
@@ -253,9 +248,19 @@ export function AdminPage() {
   async function addCategory(event) {
     event.preventDefault();
     const formElement = event.currentTarget;
-    await api.post(`/events/${eventId}/categories`, Object.fromEntries(new FormData(formElement)));
-    formElement.reset();
-    load();
+    try {
+      const raw = Object.fromEntries(new FormData(formElement));
+      const { w_basicConstruction, w_painting, w_detailing, w_presentation, ...rest } = raw;
+      const scoringWeights = showCreateWeights
+        ? { basicConstruction: Number(w_basicConstruction) || 1, painting: Number(w_painting) || 1, detailing: Number(w_detailing) || 1, presentation: Number(w_presentation) || 1 }
+        : undefined;
+      await api.post(`/events/${eventId}/categories`, { ...rest, ...(scoringWeights ? { scoringWeights } : {}) });
+      formElement.reset();
+      setShowCreateWeights(false);
+      load();
+    } catch (err) {
+      setToast(err.response?.data?.message || 'No se pudo agregar la categoría.');
+    }
   }
 
   async function removeJudge(judgeId, modelistId) {
@@ -374,7 +379,7 @@ export function AdminPage() {
                               <>
                                 <button type="button" className="secondary compact" onClick={async () => {
                                   try {
-                                    await api.patch(`/events/${eventId}/disciplines/${d._id}`, { name: editingDisc.name, description: editingDisc.description, scoringWeights: editingDisc.scoringWeights });
+                                    await api.patch(`/events/${eventId}/disciplines/${d._id}`, { name: editingDisc.name, description: editingDisc.description });
                                     setEditingDisc(null);
                                     setShowDiscWeights(false);
                                     load();
@@ -385,7 +390,7 @@ export function AdminPage() {
                               </>
                             ) : (
                               <>
-                                <button type="button" className="secondary compact" onClick={() => { setEditingDisc({ _id: d._id, name: d.name, description: d.description || '', scoringWeights: { basicConstruction: d.scoringWeights?.basicConstruction ?? 1, painting: d.scoringWeights?.painting ?? 1, detailing: d.scoringWeights?.detailing ?? 1, presentation: d.scoringWeights?.presentation ?? 1 } }); setShowDiscWeights(false); }}>Editar</button>
+                                <button type="button" className="secondary compact" onClick={() => { setEditingDisc({ _id: d._id, name: d.name, description: d.description || '' }); }}>Editar</button>
                                 <button type="button" className="secondary compact" style={{ color: '#dc2626' }} onClick={async () => {
                                   const affectedCats = (selectedEvent?.categories || []).filter((c) => c.discipline === d._id).length;
                                   const msg = affectedCats > 0
@@ -409,20 +414,6 @@ export function AdminPage() {
               <form className="form" onSubmit={createDiscipline}>
                 <label>Nombre<input name="name" placeholder="Gundam" required /></label>
                 <label>Descripción<textarea name="description" /></label>
-                <div>
-                  <button type="button" className="secondary compact" style={{ fontSize: '0.8rem', marginBottom: '0.5rem' }} onClick={() => setShowCreateWeights((v) => !v)}>
-                    {showCreateWeights ? '▲' : '▼'} Configuración avanzada de puntaje
-                  </button>
-                  {showCreateWeights && (
-                    <div className="grid" style={{ background: 'var(--surface, #f8fafc)', border: '1px solid var(--border)', borderRadius: 8, padding: '0.75rem', gap: '0.5rem' }}>
-                      <p style={{ gridColumn: '1/-1', margin: 0, fontSize: '0.82rem', color: 'var(--muted)' }}>Pesos relativos de cada criterio (default: todos igual). Un criterio con peso 2 vale el doble que uno con peso 1.</p>
-                      <label style={{ gap: '0.2rem' }}>Construcción básica<input name="w_basicConstruction" type="number" min="0" step="0.1" defaultValue={1} /></label>
-                      <label style={{ gap: '0.2rem' }}>Pintura<input name="w_painting" type="number" min="0" step="0.1" defaultValue={1} /></label>
-                      <label style={{ gap: '0.2rem' }}>Detallado<input name="w_detailing" type="number" min="0" step="0.1" defaultValue={1} /></label>
-                      <label style={{ gap: '0.2rem' }}>Presentación<input name="w_presentation" type="number" min="0" step="0.1" defaultValue={1} /></label>
-                    </div>
-                  )}
-                </div>
                 <button>Agregar disciplina</button>
               </form>
             </CollapsibleSection>
@@ -465,17 +456,31 @@ export function AdminPage() {
                                   <>
                                     <button type="button" className="secondary compact" onClick={async () => {
                                       try {
-                                        await api.patch(`/events/${eventId}/categories/${c._id}`, { name: editingCat.name, description: editingCat.description, discipline: editingCat.discipline });
+                                        await api.patch(`/events/${eventId}/categories/${c._id}`, { name: editingCat.name, description: editingCat.description, discipline: editingCat.discipline, scoringWeights: editingCat.scoringWeights });
                                         setEditingCat(null);
+                                        setShowDiscWeights(false);
                                         load();
                                         api.get(`/events/${eventId}`).then((r) => setEventDetail(r.data));
                                       } catch (err) { setToast(err.response?.data?.message || 'Error al guardar.'); }
                                     }}>Guardar</button>
-                                    <button type="button" className="secondary compact" onClick={() => setEditingCat(null)}>Cancelar</button>
+                                    <button type="button" className="secondary compact" onClick={() => { setEditingCat(null); setShowDiscWeights(false); }}>Cancelar</button>
+                                    <button type="button" className="secondary compact" style={{ fontSize: '0.75rem' }} onClick={() => setShowDiscWeights((v) => !v)}>
+                                      {showDiscWeights ? '▲' : '▼'} Pesos
+                                    </button>
+                                    {showDiscWeights && (
+                                      <div style={{ display: 'grid', gap: '0.3rem', background: 'var(--surface, #f8fafc)', border: '1px solid var(--border)', borderRadius: 6, padding: '0.5rem', minWidth: 180 }}>
+                                        {['basicConstruction', 'painting', 'detailing', 'presentation'].map((k) => (
+                                          <label key={k} style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '0.3rem', alignItems: 'center', fontSize: '0.78rem' }}>
+                                            {{ basicConstruction: 'Construcción', painting: 'Pintura', detailing: 'Detallado', presentation: 'Presentación' }[k]}
+                                            <input type="number" min="0" step="0.1" value={editingCat.scoringWeights?.[k] ?? 1} onChange={(e) => setEditingCat({ ...editingCat, scoringWeights: { ...editingCat.scoringWeights, [k]: Number(e.target.value) } })} style={{ width: '4rem' }} />
+                                          </label>
+                                        ))}
+                                      </div>
+                                    )}
                                   </>
                                 ) : (
                                   <>
-                                    <button type="button" className="secondary compact" onClick={() => setEditingCat({ _id: c._id, name: c.name, description: c.description || '', discipline: c.discipline })}>Editar</button>
+                                    <button type="button" className="secondary compact" onClick={() => { setEditingCat({ _id: c._id, name: c.name, description: c.description || '', discipline: c.discipline, scoringWeights: { basicConstruction: c.scoringWeights?.basicConstruction ?? 1, painting: c.scoringWeights?.painting ?? 1, detailing: c.scoringWeights?.detailing ?? 1, presentation: c.scoringWeights?.presentation ?? 1 } }); setShowDiscWeights(false); }}>Editar</button>
                                     <button type="button" className="secondary compact" style={{ color: '#dc2626' }} onClick={async () => {
                                       if (!window.confirm(`¿Eliminar la categoría "${c.name}"? Se eliminarán también sus asignaciones de jueces, preselecciones y calificaciones.`)) return;
                                       await api.delete(`/events/${eventId}/categories/${c._id}`);
@@ -508,6 +513,20 @@ export function AdminPage() {
                   </select>
                 </label>
                 <label>Descripción<textarea name="description" /></label>
+                <div>
+                  <button type="button" className="secondary compact" style={{ fontSize: '0.8rem', marginBottom: '0.5rem' }} onClick={() => setShowCreateWeights((v) => !v)}>
+                    {showCreateWeights ? '▲' : '▼'} Configuración avanzada de puntaje
+                  </button>
+                  {showCreateWeights && (
+                    <div className="grid" style={{ background: 'var(--surface, #f8fafc)', border: '1px solid var(--border)', borderRadius: 8, padding: '0.75rem', gap: '0.5rem' }}>
+                      <p style={{ gridColumn: '1/-1', margin: 0, fontSize: '0.82rem', color: 'var(--muted)' }}>Pesos relativos de cada criterio (default: todos igual). Un criterio con peso 2 vale el doble que uno con peso 1.</p>
+                      <label style={{ gap: '0.2rem' }}>Construcción básica<input name="w_basicConstruction" type="number" min="0" step="0.1" defaultValue={1} /></label>
+                      <label style={{ gap: '0.2rem' }}>Pintura<input name="w_painting" type="number" min="0" step="0.1" defaultValue={1} /></label>
+                      <label style={{ gap: '0.2rem' }}>Detallado<input name="w_detailing" type="number" min="0" step="0.1" defaultValue={1} /></label>
+                      <label style={{ gap: '0.2rem' }}>Presentación<input name="w_presentation" type="number" min="0" step="0.1" defaultValue={1} /></label>
+                    </div>
+                  )}
+                </div>
                 <button>Agregar categoría</button>
               </form>
             </CollapsibleSection>

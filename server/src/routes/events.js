@@ -115,7 +115,6 @@ eventsRouter.patch('/:eventId/disciplines/:disciplineId', requireAuth, requireRo
 
     if (req.body.name !== undefined) discipline.name = req.body.name.trim();
     if (req.body.description !== undefined) discipline.description = req.body.description;
-    if (req.body.scoringWeights !== undefined) discipline.scoringWeights = req.body.scoringWeights;
     await event.save();
     res.json(event);
   } catch (error) {
@@ -166,6 +165,7 @@ eventsRouter.patch('/:eventId/categories/:categoryId', requireAuth, requireRole(
     if (req.body.name !== undefined) category.name = req.body.name.trim();
     if (req.body.description !== undefined) category.description = req.body.description;
     if (req.body.discipline !== undefined) category.discipline = req.body.discipline;
+    if (req.body.scoringWeights !== undefined) category.scoringWeights = req.body.scoringWeights;
     await event.save();
     res.json(event);
   } catch (error) {
@@ -303,7 +303,9 @@ eventsRouter.get('/:eventId/assignments', async (req, res, next) => {
 
 eventsRouter.get('/:eventId/categories/:categoryId/results', async (req, res, next) => {
   try {
-    const results = await getCategoryResults(req.params.eventId, req.params.categoryId);
+    const event = await Event.findById(req.params.eventId).lean();
+    const categoryObj = event?.categories?.find((c) => String(c._id) === req.params.categoryId);
+    const results = await getCategoryResults(req.params.eventId, req.params.categoryId, categoryObj?.scoringWeights);
     res.json(results);
   } catch (error) {
     next(error);
@@ -406,8 +408,7 @@ eventsRouter.post('/:eventId/categories/:categoryId/scores', requireAuth, requir
 
     const event = await Event.findById(req.params.eventId).lean();
     const categoryObj = event?.categories?.find((c) => String(c._id) === req.params.categoryId);
-    const discipline = event?.disciplines?.find((d) => String(d._id) === String(categoryObj?.discipline));
-    await computePlacements(req.params.eventId, req.params.categoryId, discipline?.scoringWeights);
+    await computePlacements(req.params.eventId, req.params.categoryId, categoryObj?.scoringWeights);
 
     res.json(score);
   } catch (error) {

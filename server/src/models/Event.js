@@ -11,7 +11,6 @@ const disciplineSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     description: { type: String, trim: true },
-    scoringWeights: { type: scoringWeightsSchema, default: () => ({}) },
   },
   { timestamps: true }
 );
@@ -21,6 +20,7 @@ const categorySchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     discipline: { type: mongoose.Schema.Types.ObjectId, required: true },
     description: { type: String, trim: true },
+    scoringWeights: { type: scoringWeightsSchema, default: () => ({}) },
   },
   { timestamps: true }
 );
