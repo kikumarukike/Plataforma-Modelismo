@@ -73,8 +73,37 @@ label {
 }
 
 nav {
+  align-items: center;
   display: flex;
   gap: 1rem;
+}
+
+.session-chip {
+  align-items: center;
+  background: #eff4ff;
+  border: 1px solid #dbe3ef;
+  border-radius: 999px;
+  display: inline-flex;
+  gap: 0.5rem;
+  padding: 0.25rem 0.85rem 0.25rem 0.25rem;
+}
+
+.session-avatar {
+  align-items: center;
+  background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+  border-radius: 50%;
+  color: white;
+  display: inline-flex;
+  font-size: 0.75rem;
+  font-weight: 800;
+  height: 2rem;
+  justify-content: center;
+  width: 2rem;
+}
+
+.session-name {
+  color: #162033;
+  font-weight: 700;
 }
 
 .container {
@@ -150,6 +179,12 @@ nav {
   padding: 1rem;
 }
 
+.notice.error {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
 .toast {
   animation: toast-in 180ms ease-out;
   background: #166534;
@@ -176,4 +211,30 @@ nav {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+.pw-wrap {
+  position: relative;
+  display: block;
+  font-weight: 400;
+}
+.pw-wrap input {
+  padding-right: 2.75rem;
+}
+.pw-toggle {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  padding: 0.3rem;
+  width: auto;
+  cursor: pointer;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+}
+.pw-toggle:hover {
+  color: #334155;
 }

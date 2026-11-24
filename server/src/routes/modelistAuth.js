@@ -4,7 +4,11 @@ import mongoose from 'mongoose';
 import { requireAuth, requireRole, requireSystemRole } from '../middleware/auth.js';
 import { Event } from '../models/Event.js';
 import { Modelist } from '../models/Modelist.js';
+import { RefreshToken } from '../models/RefreshToken.js';
 import { clearRefreshCookie, issueRefreshToken, rotateRefreshToken, setRefreshCookie, signAccessToken } from '../utils/authTokens.js';
+import { verifyCaptcha } from '../utils/captcha.js';
+import { issueEmailToken, consumeEmailToken } from '../utils/emailTokens.js';
+import { sendVerificationEmail, sendPasswordResetEmail, smtpEnabled } from '../utils/email.js';
 
 export const modelistAuthRouter = express.Router();
 
@@ -24,12 +28,17 @@ function publicModelist(modelist, isEventAdmin = false) {
     country: modelist.country,
     club: modelist.club,
     systemRole: modelist.systemRole,
+    emailVerified: modelist.emailVerified ?? false,
     isEventAdmin,
   };
 }
 
 modelistAuthRouter.post('/register', async (req, res, next) => {
   try {
+    if (!(await verifyCaptcha(req.body.captchaToken, req.ip))) {
+      return res.status(400).json({ message: 'La verificación anti-bot falló. Intenta de nuevo.' });
+    }
+
     const email = (req.body.email || '').toLowerCase().trim() || undefined;
     const phone = (req.body.phone || '').trim() || undefined;
 
@@ -69,7 +78,13 @@ modelistAuthRouter.post('/register', async (req, res, next) => {
     const { token: refreshToken, expiresAt } = await issueRefreshToken('modelist', modelist._id);
     setRefreshCookie(res, refreshToken, expiresAt);
 
-    res.status(201).json({ accessToken, refreshToken, refreshExpiresAt: expiresAt, modelist: publicModelist(modelist, isEventAdmin) });
+    // Correo de verificación si la cuenta tiene email. Sin SMTP el link va a la consola del server.
+    if (modelist.email && !modelist.emailVerified) {
+      const verifyToken = await issueEmailToken(modelist._id);
+      await sendVerificationEmail(modelist, verifyToken);
+    }
+
+    res.status(201).json({ accessToken, refreshToken, refreshExpiresAt: expiresAt, modelist: publicModelist(modelist, isEventAdmin), verificationRequired: !!modelist.email && !modelist.emailVerified && smtpEnabled() });
   } catch (error) {
     if (error.code === 11000) {
       const field = Object.keys(error.keyPattern || {})[0];
@@ -127,6 +142,77 @@ modelistAuthRouter.post('/logout', async (req, res) => {
   res.json({ message: 'Sesión cerrada.' });
 });
 
+modelistAuthRouter.post('/verify-email', async (req, res, next) => {
+  try {
+    const record = await consumeEmailToken(req.body.token, 'verify-email');
+    if (!record) {
+      return res.status(400).json({ message: 'El enlace de verificación es inválido o ya caducó.' });
+    }
+    const modelist = await Modelist.findByIdAndUpdate(
+      record.subject,
+      { emailVerified: true, emailVerifiedAt: new Date() },
+      { new: true }
+    );
+    if (!modelist) return res.status(404).json({ message: 'Cuenta no encontrada.' });
+    res.json({ message: '¡Correo verificado! Ya puedes registrar tus modelos.' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+modelistAuthRouter.post('/resend-verification', async (req, res, next) => {
+  try {
+    const email = (req.body.email || '').toLowerCase().trim();
+    const modelist = email ? await Modelist.findOne({ email }) : null;
+    // Respuesta uniforme para no revelar si el correo existe.
+    if (modelist && !modelist.emailVerified) {
+      const verifyToken = await issueEmailToken(modelist._id);
+      await sendVerificationEmail(modelist, verifyToken);
+    }
+    res.json({ message: 'Si el correo está registrado y pendiente de verificación, se envió un nuevo enlace.' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+modelistAuthRouter.post('/forgot-password', async (req, res, next) => {
+  try {
+    const email = (req.body.email || '').toLowerCase().trim();
+    const modelist = email ? await Modelist.findOne({ email }).select('+passwordHash') : null;
+    // Respuesta uniforme — no revelar si el correo existe.
+    if (modelist?.passwordHash) {
+      const resetToken = await issueEmailToken(modelist._id, 'reset-password', 60 * 60 * 1000);
+      await sendPasswordResetEmail(modelist, resetToken);
+    }
+    res.json({ message: 'Si el correo está registrado, se envió un enlace para restablecer la contraseña.' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+modelistAuthRouter.post('/reset-password', async (req, res, next) => {
+  try {
+    if (!req.body.password || req.body.password.length < 8) {
+      return res.status(400).json({ message: 'La nueva contraseña debe tener al menos 8 caracteres.' });
+    }
+    const record = await consumeEmailToken(req.body.token, 'reset-password');
+    if (!record) {
+      return res.status(400).json({ message: 'El enlace es inválido o ya caducó. Solicita uno nuevo.' });
+    }
+    const modelist = await Modelist.findById(record.subject);
+    if (!modelist) return res.status(404).json({ message: 'Cuenta no encontrada.' });
+
+    modelist.passwordHash = await bcrypt.hash(req.body.password, 12);
+    await modelist.save();
+    // Invalida sesiones previas en otros dispositivos.
+    await RefreshToken.deleteMany({ role: 'modelist', subject: modelist._id });
+
+    res.json({ message: 'Contraseña restablecida. Ya puedes iniciar sesión.' });
+  } catch (error) {
+    next(error);
+  }
+});
+
 modelistAuthRouter.get('/me', requireAuth, requireRole('modelist'), async (req, res, next) => {
   try {
     const modelist = await Modelist.findById(req.user.modelist);
@@ -159,12 +245,36 @@ modelistAuthRouter.patch('/me/password', requireAuth, requireRole('modelist'), a
 
 modelistAuthRouter.patch('/me', requireAuth, requireRole('modelist'), async (req, res, next) => {
   try {
-    const modelist = await Modelist.findByIdAndUpdate(
-      req.user.modelist,
-      { name: req.body.name, email: req.body.email || undefined, phone: req.body.phone || undefined, city: req.body.city, state: req.body.state, country: req.body.country, club: req.body.club },
-      { new: true, runValidators: true }
-    );
-    res.json(publicModelist(modelist));
+    const modelist = await Modelist.findById(req.user.modelist);
+    if (!modelist) return res.status(404).json({ message: 'Cuenta no encontrada.' });
+
+    const newEmail = (req.body.email || '').toLowerCase().trim() || undefined;
+    // Si cambia el correo hay que volver a verificarlo — el anterior no prueba el nuevo.
+    const emailChanged = newEmail !== modelist.email;
+
+    modelist.set({
+      name: req.body.name,
+      email: newEmail,
+      phone: req.body.phone || undefined,
+      city: req.body.city,
+      state: req.body.state,
+      country: req.body.country,
+      club: req.body.club,
+    });
+    if (emailChanged) {
+      modelist.emailVerified = false;
+      modelist.emailVerifiedAt = undefined;
+    }
+    await modelist.save();
+
+    let verificationSent = false;
+    if (emailChanged && modelist.email && smtpEnabled()) {
+      const verifyToken = await issueEmailToken(modelist._id);
+      await sendVerificationEmail(modelist, verifyToken);
+      verificationSent = true;
+    }
+
+    res.json({ ...publicModelist(modelist), emailChanged, verificationSent });
   } catch (error) {
     if (error.code === 11000) {
       const field = Object.keys(error.keyPattern || {})[0];

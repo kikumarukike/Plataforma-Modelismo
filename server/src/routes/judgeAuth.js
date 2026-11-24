@@ -11,7 +11,15 @@ judgeAuthRouter.post('/login', async (req, res, next) => {
     const event = await Event.findById(req.body.eventId).lean();
     const modelist = await Modelist.findOne({ email: req.body.email }).lean();
 
-    if (!event || !modelist) {
+    if (!event || event.isActive === false) {
+      return res.status(401).json({ message: 'Credenciales de juez inválidas.' });
+    }
+
+    if (event.registrationOpen !== false) {
+      return res.status(403).json({ message: 'El registro de modelos aún está abierto. El acceso de jueces se habilitará cuando se cierre la mesa de registro.' });
+    }
+
+    if (!modelist) {
       return res.status(401).json({ message: 'Credenciales de juez inválidas.' });
     }
 
@@ -21,7 +29,7 @@ judgeAuthRouter.post('/login', async (req, res, next) => {
       return res.status(401).json({ message: 'Credenciales de juez inválidas.' });
     }
 
-    const accessToken = signAccessToken({ role: 'judge', event: event._id, modelist: modelist._id });
+    const accessToken = signAccessToken({ role: 'judge', event: event._id, modelist: modelist._id, name: modelist.name, email: modelist.email });
     const { token: refreshToken, expiresAt } = await issueRefreshToken('judge', modelist._id, { eventId: event._id });
     setRefreshCookie(res, refreshToken, expiresAt);
 
@@ -41,7 +49,8 @@ judgeAuthRouter.post('/refresh', async (req, res, next) => {
     }
 
     const eventId = rotation.record.context?.eventId;
-    const accessToken = signAccessToken({ role: 'judge', modelist: rotation.record.subject, event: eventId });
+    const judge = await Modelist.findById(rotation.record.subject).select('name email').lean();
+    const accessToken = signAccessToken({ role: 'judge', modelist: rotation.record.subject, event: eventId, name: judge?.name, email: judge?.email });
     res.json({ accessToken, refreshToken: rotation.token, refreshExpiresAt: rotation.expiresAt, judge: { id: rotation.record.subject }, event: { id: eventId } });
   } catch (error) {
     next(error);

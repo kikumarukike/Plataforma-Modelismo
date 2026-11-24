@@ -1,9 +1,10 @@
 import { Entry } from '../models/Entry.js';
 import { Score } from '../models/Score.js';
+import { Modelist } from '../models/Modelist.js';
 
 const DEFAULT_WEIGHTS = { basicConstruction: 1, painting: 1, detailing: 1, presentation: 1 };
 
-function weightedScore(score, weights) {
+export function weightedScore(score, weights) {
   const w = weights || DEFAULT_WEIGHTS;
   const total = (w.basicConstruction || 1) + (w.painting || 1) + (w.detailing || 1) + (w.presentation || 1);
   return (
@@ -14,9 +15,13 @@ function weightedScore(score, weights) {
   ) / total;
 }
 
-export async function getCategoryResults(eventId, categoryId, scoringWeights) {
-  const finalistEntries = await Entry.find({ event: eventId, category: categoryId, isFinalist: true })
-    .select('title scale kitManufacturer checkInCode preselectVotes placement')
+export async function getCategoryResults(eventId, categoryId, scoringWeights, { allCheckedIn = false } = {}) {
+  const filter = { event: eventId, category: categoryId };
+  if (allCheckedIn) filter.checkedIn = true;
+  else filter.isFinalist = true;
+  const finalistEntries = await Entry.find(filter)
+    .select('title scale kitManufacturer checkInCode displayCode entryNumber preselectVotes placement finalistByTie modelist')
+    .populate('modelist', 'name')
     .lean();
 
   if (!finalistEntries.length) return [];
@@ -48,8 +53,8 @@ export async function getCategoryResults(eventId, categoryId, scoringWeights) {
     .sort((a, b) => b.weightedAverage - a.weightedAverage || b.preselectVotes - a.preselectVotes);
 }
 
-export async function computePlacements(eventId, categoryId, scoringWeights) {
-  const results = await getCategoryResults(eventId, categoryId, scoringWeights);
+export async function computePlacements(eventId, categoryId, scoringWeights, opts) {
+  const results = await getCategoryResults(eventId, categoryId, scoringWeights, opts);
   const ops = results.map((r, idx) => ({
     updateOne: {
       filter: { _id: r.entry._id },

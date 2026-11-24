@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { setJudgeSession } from '../auth.js';
 import { Shell } from '../main.jsx';
+import { PasswordInput } from '../components/PasswordInput.jsx';
 
 export function JudgeLoginPage() {
   const [events, setEvents] = useState([]);
@@ -37,7 +38,7 @@ export function JudgeLoginPage() {
     <Shell>
       <div className="card" style={{ maxWidth: 560 }}>
         <h1>Acceso de jueces</h1>
-        {error && <p className="notice">{error}</p>}
+        {error && <p className="notice error">{error}</p>}
         <form className="form" onSubmit={submit}>
           <label>
             Evento
@@ -49,7 +50,7 @@ export function JudgeLoginPage() {
             }
           </label>
           <label>Correo electrónico<input name="email" type="email" required /></label>
-          <label>PIN<input name="pin" type="password" required /></label>
+          <PasswordInput label="PIN" name="pin" required />
           <button>Entrar al portal de jueces</button>
         </form>
       </div>

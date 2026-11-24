@@ -1,76 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api } from '../api.js';
-import { getModelistProfile } from '../auth.js';
+import { api, openPdf } from '../api.js';
+import { ConfirmModal, Modal } from '../components/Modal.jsx';
+import { EntryFields } from '../components/EntryFields.jsx';
+import { EntriesTable } from '../components/EntriesTable.jsx';
+import { CheckInButton, EditEntryButton, PrintPapeletaButton, UncheckInButton } from '../components/IconButtons.jsx';
 import { Shell } from '../main.jsx';
 
-const ROLE_RANK = { super_admin: 2, admin: 1, event_admin: 0.5, modelist: 0 };
-
-function EntriesTable({ title, entries, emptyMsg, categories, pageSize, filterFn, renderActions, actionHeader = '' }) {
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
-
-  const filtered = useMemo(() => filterFn(entries, search), [entries, search, filterFn]);
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const pageItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
-
-  function handleSearch(q) { setSearch(q); setPage(1); }
-
-  return (
-    <section className="card" style={{ marginBottom: '1rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
-        <h2 style={{ margin: 0 }}>{title} ({entries.length})</h2>
-        <input
-          style={{ flex: 1, minWidth: 200, margin: 0 }}
-          placeholder="Buscar por modelista, modelo, código o categoría…"
-          value={search}
-          onChange={(e) => handleSearch(e.target.value)}
-        />
-        {search && <button type="button" className="secondary compact" onClick={() => handleSearch('')}>✕</button>}
-      </div>
-
-      {entries.length === 0 ? (
-        <p style={{ color: 'var(--muted)' }}>{emptyMsg}</p>
-      ) : filtered.length === 0 ? (
-        <p style={{ color: 'var(--muted)' }}>Sin resultados para "{search}".</p>
-      ) : (
-        <>
-          <table className="table">
-            <thead><tr><th>Código</th><th>Título</th><th>Modelista</th><th>Categoría</th><th>{actionHeader}</th></tr></thead>
-            <tbody>
-              {pageItems.map((entry) => (
-                <tr key={entry._id}>
-                  <td><code>{entry.checkInCode}</code></td>
-                  <td>{entry.title}</td>
-                  <td>{entry.modelist?.name}</td>
-                  <td>{categories?.find((c) => c._id === entry.category)?.name || '—'}</td>
-                  <td>{renderActions(entry)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          {totalPages > 1 && (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', marginTop: '0.75rem', flexWrap: 'wrap' }}>
-              <button type="button" className="secondary compact" onClick={() => setPage(1)} disabled={safePage === 1}>«</button>
-              <button type="button" className="secondary compact" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={safePage === 1}>‹</button>
-              <span style={{ fontSize: '0.9rem', color: 'var(--muted)' }}>
-                Página {safePage} de {totalPages}
-                {search && ` · ${filtered.length} resultado${filtered.length !== 1 ? 's' : ''}`}
-              </span>
-              <button type="button" className="secondary compact" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={safePage === totalPages}>›</button>
-              <button type="button" className="secondary compact" onClick={() => setPage(totalPages)} disabled={safePage === totalPages}>»</button>
-            </div>
-          )}
-        </>
-      )}
-    </section>
-  );
-}
-
 export function StaffRegistrationPage() {
-  const profile = getModelistProfile();
-
   const [events, setEvents] = useState([]);
   const [eventId, setEventId] = useState('');
   const [entries, setEntries] = useState([]);
@@ -82,6 +18,10 @@ export function StaffRegistrationPage() {
   const [allModelists, setAllModelists] = useState([]);
   const [selectedModelist, setSelectedModelist] = useState(null);
   const [creatingNew, setCreatingNew] = useState(false);
+  const [editingEntry, setEditingEntry] = useState(null);
+  const [pendingConfirm, setPendingConfirm] = useState(null);
+  const [entryDirty, setEntryDirty] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const searchRef = useRef(null);
 
   const selectedEvent = useMemo(() => events.find((e) => e._id === eventId), [events, eventId]);
@@ -172,27 +112,84 @@ export function StaffRegistrationPage() {
       return setMessage('Selecciona un modelista existente o crea uno nuevo.');
     }
 
+    setSubmitting(true);
     try {
       const res = await api.post(`/events/${eventId}/staff-register-entry`, payload);
-      const code = res.data.entry.checkInCode;
+      const code = res.data.entry.displayCode || res.data.entry.checkInCode;
       const name = res.data.modelist.name;
       setToast(`Modelo registrado para ${name}. Código: ${code}`);
-      e.currentTarget.reset();
-      setModelistQuery('');
-      setSelectedModelist(null);
-      setCreatingNew(false);
-      if (!allModelists.find((m) => m._id === res.data.modelist._id)) {
-        setAllModelists((prev) => [...prev, res.data.modelist]);
+      const modelist = res.data.modelist;
+      if (!allModelists.find((m) => m._id === modelist._id)) {
+        setAllModelists((prev) => [...prev, modelist]);
       }
+      setSelectedModelist(modelist);
+      setModelistQuery(modelist.name);
+      setCreatingNew(false);
+      setEntryDirty(false);
       loadEntries();
     } catch (err) {
       setMessage(err.response?.data?.message || 'No se pudo registrar el modelo.');
+    } finally {
+      setSubmitting(false);
     }
   }
 
   async function handleCheckIn(entryId) {
     await api.patch(`/events/${eventId}/entries/${entryId}/check-in`);
     loadEntries();
+  }
+
+  function handleUncheckIn(entry) {
+    setPendingConfirm({
+      title: 'Deshacer check-in',
+      message: `¿Quitar el check-in de "${entry.title}" (${entry.displayCode || entry.checkInCode})?`,
+      confirmLabel: 'Quitar check-in',
+      danger: true,
+      onConfirm: async () => {
+        await api.patch(`/events/${eventId}/entries/${entry._id}/check-in`, { checkedIn: false });
+        loadEntries();
+      },
+    });
+  }
+
+  async function handleEditSubmit(e) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    try {
+      await api.patch(`/events/${eventId}/entries/${editingEntry._id}`, {
+        category: form.get('category'),
+        title: form.get('title'),
+        scale: form.get('scale'),
+        kitManufacturer: form.get('kitManufacturer'),
+        notes: form.get('notes'),
+      });
+      setToast('Modelo actualizado.');
+      setEditingEntry(null);
+      loadEntries();
+    } catch (err) {
+      setMessage(err.response?.data?.message || 'No se pudo actualizar el modelo.');
+    }
+  }
+
+  function requestToggleRegistration() {
+    const closing = selectedEvent.registrationOpen !== false;
+    setPendingConfirm({
+      title: closing ? 'Cerrar registro' : 'Reabrir registro',
+      message: closing
+        ? '¿Cerrar el registro de modelos? Ya no se podrán registrar modelos nuevos y el acceso de jueces quedará habilitado para este evento.'
+        : '¿Reabrir el registro de modelos? Si el proceso de jueceo ya está en curso pueden suceder problemas inesperados: modelos recién llegados no tendrían votos ni calificaciones, y el acceso de jueces se deshabilitará de inmediato.',
+      confirmLabel: closing ? 'Cerrar registro' : 'Reabrir registro',
+      danger: !closing,
+      onConfirm: async () => {
+        try {
+          const res = await api.patch(`/events/${eventId}/registration`, { registrationOpen: !closing });
+          setEvents((prev) => prev.map((ev) => (ev._id === res.data._id ? res.data : ev)));
+          setToast(res.data.registrationOpen ? 'Registro reabierto. El acceso de jueces se deshabilitó.' : 'Registro cerrado. El acceso de jueces está habilitado.');
+        } catch (err) {
+          setMessage(err.response?.data?.message || 'No se pudo actualizar el estado del registro.');
+        }
+      },
+    });
   }
 
   const PAGE_SIZE = 20;
@@ -206,9 +203,10 @@ export function StaffRegistrationPage() {
     return list.filter((e) => {
       const categoryName = selectedEvent?.categories?.find((c) => c._id === e.category)?.name || '';
       return (
-        e.checkInCode?.toLowerCase().includes(lower) ||
+        e.displayCode?.toLowerCase().includes(lower) ||
         e.title?.toLowerCase().includes(lower) ||
         e.modelist?.name?.toLowerCase().includes(lower) ||
+        e.modelistCode?.toLowerCase().includes(lower) ||
         categoryName.toLowerCase().includes(lower)
       );
     });
@@ -220,24 +218,75 @@ export function StaffRegistrationPage() {
       <h1>Mesa de registro</h1>
 
       <section className="card" style={{ marginBottom: '1rem' }}>
-        <label>
-          Evento
-          <select value={eventId} onChange={(e) => setEventId(e.target.value)}>
-            {events.length === 0
-              ? <option value="">Sin eventos hoy</option>
-              : events.map((ev) => (
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '1rem', flexWrap: 'wrap' }}>
+          <label style={{ flex: 1, minWidth: 220, margin: 0 }}>
+            Evento
+            <select value={eventId} onChange={(e) => setEventId(e.target.value)}>
+              <option value="">Selecciona un evento…</option>
+              {events.filter((ev) => !ev.resultsGenerated).map((ev) => (
                 <option key={ev._id} value={ev._id}>
                   {ev.name} — {new Date(ev.date).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}
                 </option>
-              ))
-            }
-          </select>
-        </label>
+              ))}
+            </select>
+          </label>
+          {selectedEvent && (
+            <>
+              <span className="badge" style={{ background: selectedEvent.registrationOpen !== false ? '#dcfce7' : '#fee2e2', color: selectedEvent.registrationOpen !== false ? '#166534' : '#991b1b' }}>
+                {selectedEvent.registrationOpen !== false ? 'Registro abierto' : 'Registro cerrado'}
+              </span>
+              <button type="button" className="secondary compact" onClick={requestToggleRegistration}>
+                {selectedEvent.registrationOpen !== false ? 'Cerrar registro' : 'Reabrir registro'}
+              </button>
+            </>
+          )}
+        </div>
+        {events.length === 0 && <p style={{ color: 'var(--muted)', margin: '0.75rem 0 0' }}>No hay eventos programados para hoy.</p>}
       </section>
 
+      {!eventId && events.length > 0 && (
+        <p style={{ color: 'var(--muted)' }}>Selecciona un evento para ver el registro de modelos.</p>
+      )}
+
+      {eventId && selectedEvent && (
+      <>
+      {message && <p className="notice">{message}</p>}
+
+      {editingEntry && (
+        <Modal title={<>Editar modelo — <code>{editingEntry.displayCode || editingEntry.checkInCode}</code></>} onClose={() => setEditingEntry(null)}>
+          <form className="form" onSubmit={handleEditSubmit}>
+            <EntryFields categories={selectedEvent.categories || []} disciplinesById={disciplinesById} entry={editingEntry} />
+            {editingEntry.checkedIn && (
+              <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--muted)' }}>
+                Este modelo ya hizo check-in. Cambiar la categoría lo mueve de inmediato y limpia sus votos de preselección/calificación en la categoría anterior.
+              </p>
+            )}
+            <div className="actions">
+              <button>Guardar cambios</button>
+              <button type="button" className="secondary" onClick={() => setEditingEntry(null)}>Cancelar</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {pendingConfirm && (
+        <ConfirmModal
+          title={pendingConfirm.title}
+          message={pendingConfirm.message}
+          confirmLabel={pendingConfirm.confirmLabel}
+          danger={pendingConfirm.danger}
+          onClose={() => setPendingConfirm(null)}
+          onConfirm={async () => {
+            const action = pendingConfirm.onConfirm;
+            setPendingConfirm(null);
+            await action();
+          }}
+        />
+      )}
+
+      {selectedEvent.registrationOpen !== false ? (
       <section className="card" style={{ marginBottom: '1rem' }}>
         <h2>Registrar modelo</h2>
-        {message && <p className="notice">{message}</p>}
 
         <div style={{ position: 'relative', marginBottom: '1rem' }}>
           <label>
@@ -285,15 +334,24 @@ export function StaffRegistrationPage() {
         </div>
 
         {selectedModelist && (
-          <p className="notice" style={{ marginBottom: '1rem' }}>
+          <p className="notice" style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             Modelista: <strong>{selectedModelist.name}</strong>
             {selectedModelist.email && ` · ${selectedModelist.email}`}
             {selectedModelist.country && ` · ${[selectedModelist.city, selectedModelist.state, selectedModelist.country].filter(Boolean).join(', ')}`}
-            {' '}<button type="button" className="secondary compact" onClick={() => { setSelectedModelist(null); setModelistQuery(''); }}>✕</button>
+            <button
+              type="button"
+              className="secondary compact"
+              style={{ marginLeft: 'auto' }}
+              title="Imprimir papeletas de todos los modelos de este concursante"
+              onClick={() => openPdf(`/events/${eventId}/modelists/${selectedModelist._id}/papeletas`, setMessage)}
+            >
+              🖨 Papeletas
+            </button>
+            <button type="button" className="secondary compact" onClick={() => { setSelectedModelist(null); setModelistQuery(''); }}>✕</button>
           </p>
         )}
 
-        <form className="form" onSubmit={handleSubmit}>
+        <form className="form" onSubmit={handleSubmit} onChange={() => setEntryDirty(true)}>
           {creatingNew && (
             <fieldset style={{ border: '1px solid var(--border)', borderRadius: 6, padding: '0.75rem', marginBottom: '0.75rem' }}>
               <legend style={{ padding: '0 0.5rem', fontWeight: 600 }}>Datos del nuevo modelista</legend>
@@ -312,33 +370,28 @@ export function StaffRegistrationPage() {
             </fieldset>
           )}
 
-          <div className="grid">
-            <label>
-              Categoría
-              <select name="category" required>
-                {selectedEvent?.categories?.map((cat) => (
-                  <option key={cat._id} value={cat._id}>
-                    {cat.name}{disciplinesById.get(cat.discipline)?.name ? ` (${disciplinesById.get(cat.discipline).name})` : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>Título del modelo<input name="title" required /></label>
-            <label>Escala<input name="scale" placeholder="1/48" /></label>
-            <label>Fabricante del kit<input name="kitManufacturer" /></label>
-          </div>
-          <label>Notas<textarea name="notes" rows="2" /></label>
+          <EntryFields categories={selectedEvent.categories || []} disciplinesById={disciplinesById} />
 
           <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontWeight: 600 }}>
-            <input name="checkedIn" type="checkbox" style={{ width: 'auto', margin: 0 }} />
+            <input name="checkedIn" type="checkbox" defaultChecked style={{ width: 'auto', margin: 0 }} />
             Modelo presente en el evento (check-in inmediato)
           </label>
 
           <div className="actions">
-            <button disabled={!selectedModelist && !creatingNew}>Registrar modelo</button>
+            <button
+              disabled={submitting || !entryDirty || (!selectedModelist && !creatingNew)}
+              title={!entryDirty ? 'Llena o modifica el formulario para registrar un modelo' : undefined}
+            >
+              Registrar modelo
+            </button>
           </div>
         </form>
       </section>
+      ) : (
+        <p className="notice" style={{ marginBottom: '1rem' }}>
+          El registro de modelos está cerrado para este evento. No es posible dar de alta modelos nuevos.
+        </p>
+      )}
 
       <EntriesTable
         title="Pendientes de llegada"
@@ -348,7 +401,11 @@ export function StaffRegistrationPage() {
         pageSize={PAGE_SIZE}
         filterFn={filterEntries}
         renderActions={(entry) => (
-          <button type="button" onClick={() => handleCheckIn(entry._id)}>✓ Check-in</button>
+          <span style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <CheckInButton onClick={() => handleCheckIn(entry._id)} />
+            <PrintPapeletaButton onClick={() => openPdf(`/events/${eventId}/entries/${entry._id}/papeleta`, setMessage)} />
+            <EditEntryButton onClick={() => setEditingEntry(entry)} />
+          </span>
         )}
       />
 
@@ -360,12 +417,19 @@ export function StaffRegistrationPage() {
         pageSize={PAGE_SIZE}
         filterFn={filterEntries}
         renderActions={(entry) => (
-          <span style={{ whiteSpace: 'nowrap', color: 'var(--muted)', fontSize: '0.85rem' }}>
-            {entry.checkedInAt ? new Date(entry.checkedInAt).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : '—'}
+          <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <span style={{ whiteSpace: 'nowrap', color: 'var(--muted)', fontSize: '0.85rem' }}>
+              {entry.checkedInAt ? new Date(entry.checkedInAt).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : '—'}
+            </span>
+            <PrintPapeletaButton onClick={() => openPdf(`/events/${eventId}/entries/${entry._id}/papeleta`, setMessage)} />
+            <EditEntryButton onClick={() => setEditingEntry(entry)} />
+            <UncheckInButton onClick={() => handleUncheckIn(entry)} />
           </span>
         )}
-        actionHeader="Hora"
+        actionHeader="Hora / Acciones"
       />
+      </>
+      )}
     </Shell>
   );
 }

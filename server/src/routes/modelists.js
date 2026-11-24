@@ -1,15 +1,17 @@
 import bcrypt from 'bcryptjs';
 import express from 'express';
-import { requireAuth, requireRole, requireSystemRole } from '../middleware/auth.js';
+import { requireAuth, requireRole, requireStaff, requireSystemRole } from '../middleware/auth.js';
 import { Modelist } from '../models/Modelist.js';
 import { buildChangeDescription, logAudit } from '../utils/audit.js';
+import { sendPasswordResetEmail, smtpEnabled } from '../utils/email.js';
+import { issueEmailToken } from '../utils/emailTokens.js';
 
 export const modelistsRouter = express.Router();
 
-const SYSTEM_ROLE_RANK = { super_admin: 2, admin: 1, modelist: 0 };
+const SYSTEM_ROLE_RANK = { super_admin: 3, admin: 2, event_admin: 1, modelist: 0 };
 const PUBLIC_FIELDS = 'name email phone city state country club systemRole';
 
-modelistsRouter.get('/', async (req, res, next) => {
+modelistsRouter.get('/', requireAuth, requireRole('modelist'), requireStaff(), async (req, res, next) => {
   try {
     const modelists = await Modelist.find().select(PUBLIC_FIELDS).sort('name');
     res.json(modelists);
@@ -18,14 +20,46 @@ modelistsRouter.get('/', async (req, res, next) => {
   }
 });
 
-modelistsRouter.post('/', async (req, res, next) => {
+const MODELIST_WRITE_FIELDS = ['name', 'email', 'phone', 'city', 'state', 'country', 'club'];
+
+modelistsRouter.post('/', requireAuth, requireRole('modelist'), requireStaff(), async (req, res, next) => {
   try {
+    // Solo campos de perfil — nunca systemRole/passwordHash/emailVerified via este endpoint.
+    const data = Object.fromEntries(
+      MODELIST_WRITE_FIELDS.filter((f) => req.body[f] !== undefined).map((f) => [f, req.body[f]])
+    );
     const modelist = await Modelist.findOneAndUpdate(
-      { email: req.body.email },
-      { ...req.body, email: req.body.email || undefined, phone: req.body.phone || undefined },
+      { email: data.email },
+      { ...data, email: data.email || undefined, phone: data.phone || undefined },
       { new: true, upsert: true }
     ).select(PUBLIC_FIELDS);
     res.status(201).json(modelist);
+  } catch (error) {
+    next(error);
+  }
+});
+
+modelistsRouter.post('/:modelistId/password-reset-email', requireAuth, requireRole('modelist'), requireSystemRole('super_admin'), async (req, res, next) => {
+  try {
+    const target = await Modelist.findById(req.params.modelistId).select('name email');
+
+    if (!target) {
+      return res.status(404).json({ message: 'Modelista no encontrado.' });
+    }
+    if (!target.email) {
+      return res.status(400).json({ message: 'Este modelista no tiene correo registrado — usa la asignación manual.' });
+    }
+
+    const resetToken = await issueEmailToken(target._id, 'reset-password', 60 * 60 * 1000);
+    const { sent } = await sendPasswordResetEmail(target, resetToken);
+
+    await logAudit(req.user, `usuario ${target._id} ${target.email} campos: passwordResetEmail valores: [enviado por super_admin]`, req);
+
+    res.json({
+      message: sent
+        ? `Correo de restablecimiento enviado a ${target.email}.`
+        : `SMTP no configurado — el enlace de restablecimiento se imprimió en la consola del servidor.`,
+    });
   } catch (error) {
     next(error);
   }
@@ -46,7 +80,7 @@ modelistsRouter.patch('/:modelistId/password', requireAuth, requireRole('modelis
     const passwordHash = await bcrypt.hash(req.body.newPassword, 12);
     await Modelist.findByIdAndUpdate(req.params.modelistId, { passwordHash });
 
-    await logAudit(req.user, `usuario ${target._id} ${target.email} campos: passwordHash valores: [reseteada por super_admin]`);
+    await logAudit(req.user, `usuario ${target._id} ${target.email} campos: passwordHash valores: [reseteada por super_admin]`, req);
 
     res.json({ message: `Contraseña de ${target.name} actualizada correctamente.` });
   } catch (error) {
@@ -101,7 +135,7 @@ modelistsRouter.patch('/:modelistId', requireAuth, requireRole('modelist'), requ
     );
 
     if (desc) {
-      await logAudit(req.user, desc);
+      await logAudit(req.user, desc, req);
     }
 
     res.json(updated);

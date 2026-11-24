@@ -10,6 +10,8 @@ import { JudgeLoginPage } from './pages/JudgeLoginPage.jsx';
 import { JudgeWorkbenchPage } from './pages/JudgeWorkbenchPage.jsx';
 import { ModelistAccountPage } from './pages/ModelistAccountPage.jsx';
 import { RegistrationPage } from './pages/RegistrationPage.jsx';
+import { VerifyEmailPage } from './pages/VerifyEmailPage.jsx';
+import { ResetPasswordPage } from './pages/ResetPasswordPage.jsx';
 import { StaffRegistrationPage } from './pages/StaffRegistrationPage.jsx';
 
 function RequireAuth({ children, requireRole }) {
@@ -73,6 +75,8 @@ export function App() {
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/register" element={<RegistrationPage />} />
+      <Route path="/verify-email" element={<VerifyEmailPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/modelist-account" element={<ModelistAccountPage />} />
       <Route path="/admin" element={<RequireAuth requireRole={(p) => ['super_admin', 'admin'].includes(p?.systemRole)}><AdminPage /></RequireAuth>} />
       <Route path="/staff-registration" element={<RequireAuth requireRole={(p) => ['super_admin', 'admin'].includes(p?.systemRole) || p?.isEventAdmin}><StaffRegistrationPage /></RequireAuth>} />

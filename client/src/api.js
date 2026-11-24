@@ -1,8 +1,14 @@
 import axios from 'axios';
 import { clearSession, getAccessToken, getJudgeAccessToken, getJudgeProfile, getJudgeRefreshToken, getModelistRefreshToken, setJudgeSession, setModelistSession } from './auth.js';
 
+const defaultApiBase = (() => {
+  const host = window.location.hostname;
+  const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+  return `http://${isLocal ? 'localhost' : host}:4000/api`;
+})();
+
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:4000/api',
+  baseURL: import.meta.env.VITE_API_URL || defaultApiBase,
   withCredentials: true,
 });
 
@@ -17,7 +23,7 @@ api.interceptors.request.use((config) => {
 });
 
 export const judgeApi = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:4000/api',
+  baseURL: import.meta.env.VITE_API_URL || defaultApiBase,
   withCredentials: true,
 });
 
@@ -50,6 +56,18 @@ judgeApi.interceptors.response.use(
     }
   }
 );
+
+// Descarga un PDF autenticado y lo abre en una pestaña nueva.
+export async function openPdf(path, onError) {
+  try {
+    const res = await api.get(path, { responseType: 'blob' });
+    const url = URL.createObjectURL(res.data);
+    window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (err) {
+    onError?.(err.response?.data?.message || 'No se pudo generar el PDF.');
+  }
+}
 
 let refreshPromise = null;
 

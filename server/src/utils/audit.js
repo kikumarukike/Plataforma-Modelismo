@@ -1,7 +1,8 @@
 import { AuditLog } from '../models/AuditLog.js';
 
-export async function logAudit(actor, description) {
+export async function logAudit(actor, description, req) {
   try {
+    if (req?.res) req.res.locals.auditLogged = true;
     await AuditLog.create({
       actor: {
         id: actor.modelist,

@@ -6,10 +6,11 @@ const scoreSchema = new mongoose.Schema(
     category: { type: mongoose.Schema.Types.ObjectId, required: true },
     entry: { type: mongoose.Schema.Types.ObjectId, ref: 'Entry', required: true },
     judge: { type: mongoose.Schema.Types.ObjectId, ref: 'Modelist', required: true },
-    basicConstruction: { type: Number, min: 1, max: 10, required: true },
-    painting: { type: Number, min: 1, max: 10, required: true },
-    detailing: { type: Number, min: 1, max: 10, required: true },
-    presentation: { type: Number, min: 1, max: 10, required: true },
+    basicConstruction: { type: Number, min: 1, max: 5, required: true },
+    painting: { type: Number, min: 1, max: 5, required: true },
+    detailing: { type: Number, min: 1, max: 5, required: true },
+    presentation: { type: Number, min: 1, max: 5, required: true },
+    comment: { type: String, trim: true, maxlength: 500 },
   },
   { timestamps: true }
 );

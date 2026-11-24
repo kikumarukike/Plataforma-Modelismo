@@ -110,14 +110,74 @@ db.modelists.updateOne(
 )
 ```
 
+## Observaciones del club (reunión 18 nov 2026)
+
+Retroalimentación de la plática con el club de modelismo — pendientes a trabajar:
+
+Todos los puntos atendidos:
+- (1) **Captcha en crear cuenta** — Cloudflare Turnstile, `TURNSTILE_SECRET_KEY` (server) + `VITE_TURNSTILE_SITE_KEY` (client); sin llaves la verificación se omite en dev.
+- (2) **Confirmación por correo** — token de un solo uso 24h (modelo `EmailToken`), link `CLIENT_ORIGIN/verify-email`, reenvío sin revelar existencia de cuenta, registro de modelos bloqueado hasta verificar (solo si `SMTP_HOST` configurado; sin SMTP el link va a consola y no se bloquea). Cuentas solo-teléfono exentas. El mismo mecanismo servirá para reset de contraseña (tipo `reset-password` ya soportado en el modelo).
+- (3-11) Numerar categorías, confirmación de preselección, ocultar porcentajes en jueceo, papeletas por concursante/individual, número de modelo simplificado `MDL-0001`, comentario "opcional" inline, dropdown de calificación, tabla de ganadores, PDF de ganadores.
+
+
+## Configuración para producción — tareas externas
+
+Checklist de servicios/llaves que hay que registrar fuera del código (en orden sugerido):
+
+### 1. Cloudflare Turnstile (captcha del registro)
+1. Entrar a https://dash.cloudflare.com → crear cuenta gratis (o login)
+2. Menú **Turnstile** → **Add site**
+3. Nombre: cualquiera · Dominios: el dominio real del deploy (ej. `jueceo.modeltoys.com`); para pruebas locales agregar `localhost`
+4. Copiar llaves:
+   - **Site key** → `client/.env` → `VITE_TURNSTILE_SITE_KEY=...`
+   - **Secret key** → `server/.env` → `TURNSTILE_SECRET_KEY=...`
+5. Reiniciar ambos servers. Sin llaves, el captcha se omite (modo dev).
+
+### 2. SMTP para correos (verificación de email)
+Opciones (cualquiera funciona, es SMTP estándar):
+- **Brevo** (ex-Sendinblue): gratis hasta 300 correos/día — https://www.brevo.com → SMTP & API → copiar host/puerto/user/pass
+- **SendGrid**: gratis 100 correos/día — https://sendgrid.com → Settings → API Keys
+- **Gmail**: cuenta de Google → Seguridad → verificación en 2 pasos → "Contraseñas de aplicación" → `smtp.gmail.com:587` con la app password (límite ~500/día, cuenta personal — no recomendado para volumen)
+
+Variables en `server/.env`:
+```
+SMTP_HOST=smtp-relay.brevo.com   (o el del proveedor)
+SMTP_PORT=587
+SMTP_SECURE=false               (true solo si el puerto es 465)
+SMTP_USER=<usuario/email>
+SMTP_PASS=<password o api key>
+SMTP_FROM="Jueceo Modelismo <jueceo@tudominio.com>"
+```
+Sin `SMTP_HOST` los correos se imprimen en consola del server y no se exige verificación (modo dev).
+
+### 3. Dominio + hosting (para publicar el registro)
+- **Dominio**: registrar uno (Namecheap, Cloudflare Registrar, etc.)
+- **DNS/WAF gratis**: apuntar el dominio a Cloudflare → HTTPS + protección DDoS + Turnstile bajo el mismo panel
+- **Hosting del server**: VPS (Railway, Render, Hetzner, DigitalOcean) o server propio del club
+- **`CLIENT_ORIGIN`** en `server/.env` → dominio real; `VITE_API_URL` en `client/.env` → `https://api.tudominio.com/api`
+- **`TRUST_PROXY=true`** en `server/.env` si va detrás de nginx/proxy (para rate limiting por IP real)
+
+### 4. MongoDB en producción
+- **MongoDB Atlas** (gratis tier M0): https://cloud.mongodb.com → crear cluster → usuario DB → allowlist IP del server → `MONGODB_URI=mongodb+srv://...` en `server/.env`
+- O MongoDB en el mismo VPS del server (con backups propios)
+
+### 5. JWT_SECRET de producción
+Generar uno largo y aleatorio: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` → `server/.env` → `JWT_SECRET=...`
+
+### 6. Seed de admin
+`SEED_SUPER_ADMIN_EMAIL` / `SEED_SUPER_ADMIN_PASSWORD` en `server/.env` — poner credenciales reales y NO las del ejemplo.
+
 ## Pendientes y notas de mejora
 
 - Proteger las rutas de administración antes de producción (actualmente abiertas para prototipado local).
+- **Auditoría de permisos por rol**: corroborar que solo los roles correctos puedan realizar cada acción/edición, tanto en backend (middleware `requireRole`/`requireSystemRole`/`requireEventAdmin`) como en el frontend (ocultar/deshabilitar acciones según el rol del usuario). Revisar: edición de eventos (solo super_admin), mesa de registro y edición/deshacer de entradas, gestión de modelistas y jueces, asignación manual/automática, cierre de registro, y acciones de jueceo.
 - Cambiar `JWT_SECRET` por un valor largo y aleatorio, usar HTTPS y cookies `secure` en producción.
-- Criterios de scoring configurables por disciplina (más allá de los cuatro fijos actuales), por ejemplo `posing` para Gundam.
+- Rate limiting activo por IP: API general 1200 req/min (`RATE_LIMIT_API_MAX`), endpoints de autenticación 100 req/5min (`RATE_LIMIT_AUTH_MAX`). Detrás de proxy/nginx configurar `TRUST_PROXY=true` para IPs reales. Un rate limit por IP no detiene un DDoS distribuido real — para eso hace falta protección a nivel red (Cloudflare, etc.).
+- Sistemas de jueceo configurables por evento: hoy el flujo es fijo (corte `preselectCount` + calificación ponderada 1-5). Referencias para implementar otros formatos: **IPMS 1-2-3** (cortes sucesivos por deliberación de equipo, sin puntajes), **AMPS** (sistema abierto: equipo de 4 jueces, se descarta la nota más baja, medallas oro/plata/bronce por umbral contra un estándar — no contra otros modelos), **Chicago Rules/Open Judging** (cada juez vota Oro/Plata/Bronce/Sin premio). También considerar: medios puntos en la escala y el "drop lowest score" de AMPS cuando haya paneles de 4+ jueces.
+- Criterios de scoring configurables (más allá de los cuatro fijos actuales), por ejemplo `posing` para Gundam o `composición` para dioramas. Diseño propuesto: el evento define un pool de criterios (default los 4 IPMS), cada categoría hereda el pool y puede agregar extras; `Score` pasa de 4 campos fijos a un mapa `values` por clave de criterio; `scoringWeights` ya funciona por clave sin cambios; `ScoringWeightsModal` ya acepta lista dinámica. Pendiente decidir si las categorías especiales del calendario lo requieren.
 - Página pública de resultados / podio por categoría y evento.
-- Exportación de resultados (CSV, PDF, pantalla de proyección).
-- Verificación de correo y flujo de recuperación de contraseña.
+- Exportación de resultados a CSV y pantalla de proyección (el PDF de ganadores ya está).
+- ~~Verificación de correo y flujo de recuperación de contraseña~~ (hecho: `EmailToken` + Turnstile + SMTP Brevo; `/forgot-password` → `/reset-password` invalida sesiones previas).
 - Limpieza periódica de tokens de refresco expirados.
 - Mejoras de UX en móviles y accesibilidad.
 - Revisión de privacidad para datos de contacto según jurisdicción.

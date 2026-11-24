@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Shell } from '../main.jsx';
 import { api } from '../api.js';
 import { getModelistProfile, onSessionChange } from '../auth.js';
+import { EntryFields } from '../components/EntryFields.jsx';
 
 export function RegistrationPage() {
   const [events, setEvents] = useState([]);
@@ -33,9 +34,10 @@ export function RegistrationPage() {
       notes: form.get('notes'),
     };
 
+    const formEl = event.currentTarget;
     const response = await api.post(`/events/${eventId}/register-entry`, payload);
-    setMessage(`Registro completado. Lleva el código de registro ${response.data.entry.checkInCode} al evento.`);
-    event.currentTarget.reset();
+    setMessage(`Registro completado. Lleva el código de registro ${response.data.entry.displayCode || response.data.entry.checkInCode} al evento.`);
+    formEl.reset();
   }
 
   return (
@@ -46,15 +48,18 @@ export function RegistrationPage() {
         {profile && <p className="notice">Registrando como {profile.name} de {[profile.city, profile.state, profile.country].filter(Boolean).join(', ') || 'ubicación no proporcionada'}.</p>}
         {message && <p className="notice">{message}</p>}
         <form className="form" onSubmit={submit}>
-          <label>Evento<select value={eventId} onChange={(event) => setEventId(event.target.value)}>{events.map((event) => <option key={event._id} value={event._id}>{event.name} — {new Date(event.date).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}</option>)}</select></label>
-          <div className="grid">
-            <label>Categoría<select name="category" required>{selectedEvent?.categories?.map((category) => <option key={category._id} value={category._id}>{category.name}{disciplinesById.get(category.discipline)?.name ? ` (${disciplinesById.get(category.discipline).name})` : ''}</option>)}</select></label>
-            <label>Título del modelo<input name="title" required /></label>
-            <label>Escala<input name="scale" placeholder="1/48" /></label>
-            <label>Fabricante del kit<input name="kitManufacturer" /></label>
-          </div>
-          <label>Notas<textarea name="notes" rows="3" /></label>
-          <button disabled={!profile}>Enviar registro</button>
+          <label>Evento<select value={eventId} onChange={(event) => setEventId(event.target.value)}>{events.filter((event) => !event.resultsGenerated).map((event) => <option key={event._id} value={event._id}>{event.name} — {new Date(event.date).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}</option>)}</select></label>
+          {selectedEvent && selectedEvent.registrationOpen === false ? (
+            <p className="notice">
+              El registro de modelos para <strong>{selectedEvent.name}</strong> está cerrado.
+              Si necesitas registrar un modelo o corregir un registro, acude a la mesa de registro del evento o contacta a un administrador.
+            </p>
+          ) : (
+            <>
+              <EntryFields categories={selectedEvent?.categories || []} disciplinesById={disciplinesById} notesRows={3} />
+              <button disabled={!profile}>Enviar registro</button>
+            </>
+          )}
         </form>
       </div>
     </Shell>

@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { Event } from '../models/Event.js';
 
-const SYSTEM_ROLE_RANK = { super_admin: 2, admin: 1, modelist: 0 };
+const SYSTEM_ROLE_RANK = { super_admin: 3, admin: 2, event_admin: 1, modelist: 0 };
 
 export function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';
@@ -39,6 +39,25 @@ export function requireSystemRole(minRole) {
     }
 
     next();
+  };
+}
+
+// Staff = admin/super_admin global, o admin de al menos un evento (mesa de registro).
+export function requireStaff() {
+  return async (req, res, next) => {
+    const userRank = SYSTEM_ROLE_RANK[req.user?.systemRole] ?? -1;
+
+    if (userRank >= SYSTEM_ROLE_RANK.admin) {
+      return next();
+    }
+
+    try {
+      const isEventAdmin = await Event.exists({ 'eventAdmins.modelist': req.user?.modelist, isActive: { $ne: false } });
+      if (isEventAdmin) return next();
+      return res.status(403).json({ message: 'Permisos insuficientes.' });
+    } catch (error) {
+      next(error);
+    }
   };
 }
 

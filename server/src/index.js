@@ -3,12 +3,14 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
 import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
 import morgan from 'morgan';
 import { connectDb } from './config/db.js';
 import { eventsRouter } from './routes/events.js';
 import { judgeRouter } from './routes/judge.js';
 import { judgeAuthRouter } from './routes/judgeAuth.js';
 import { auditRouter } from './routes/audit.js';
+import { auditTrail } from './middleware/auditTrail.js';
 import { modelistAuthRouter } from './routes/modelistAuth.js';
 import { modelistsRouter } from './routes/modelists.js';
 import { seedSuperAdmin } from './utils/seedAdmin.js';
@@ -18,23 +20,64 @@ dotenv.config();
 const app = express();
 const port = process.env.PORT || 4000;
 
+// Detrás de un proxy/reverse (nginx, hosting) activar TRUST_PROXY=true para IPs reales.
+app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? 1 : false);
+
+const tooMany = (req, res) => res.status(429).json({ message: 'Demasiadas solicitudes desde esta red. Espera un momento e intenta de nuevo.' });
+// Límite general de la API: generoso para el tráfico legítimo del día del evento
+// (varios dispositivos pueden compartir la misma IP del local), corta floods/loops.
+const apiLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: Number(process.env.RATE_LIMIT_API_MAX || 1200),
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: tooMany,
+});
+// Límite estricto en autenticación: frena fuerza bruta de contraseñas y PINs de jueces.
+const authLimiter = rateLimit({
+  windowMs: 5 * 60_000,
+  limit: Number(process.env.RATE_LIMIT_AUTH_MAX || 100),
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: tooMany,
+});
+
+const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const isLocalOrigin = (origin) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin);
+// En desarrollo también se aceptan orígenes de red local (pruebas desde móviles/tablets).
+const isLanOrigin = (origin) => /^https?:\/\/(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/.test(origin);
+
 app.use(helmet());
-app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173', credentials: true }));
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin) || (process.env.NODE_ENV !== 'production' && (isLocalOrigin(origin) || isLanOrigin(origin)))) {
+      return callback(null, true);
+    }
+    return callback(new Error(`Origin ${origin} not allowed by CORS`));
+  },
+  credentials: true,
+}));
 app.use(express.json());
 app.use(cookieParser());
 app.use(morgan('dev'));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+app.use('/api', apiLimiter, auditTrail);
+app.use('/api/modelist-auth', authLimiter, modelistAuthRouter);
+app.use('/api/judge-auth', authLimiter, judgeAuthRouter);
 app.use('/api/modelists', modelistsRouter);
 app.use('/api/events', eventsRouter);
-app.use('/api/judge-auth', judgeAuthRouter);
 app.use('/api/judge', judgeRouter);
-app.use('/api/modelist-auth', modelistAuthRouter);
 app.use('/api/audit', auditRouter);
 
 app.use((error, req, res, next) => {
   console.error(error);
-  res.status(error.status || 500).json({ message: error.message || 'Unexpected server error.' });
+  const status = error.status || 500;
+  res.status(status).json({ message: status < 500 ? error.message : 'Error interno del servidor.' });
 });
 
 try {
