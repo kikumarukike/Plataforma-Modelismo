@@ -17,6 +17,7 @@ export async function seedSuperAdmin() {
     email,
     passwordHash,
     systemRole: 'super_admin',
+    emailVerified: true,
   });
 
   console.log('[seed] created super admin:', email);
