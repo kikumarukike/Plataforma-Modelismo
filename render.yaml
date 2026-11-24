@@ -3,7 +3,7 @@ services:
     name: modelismo
     runtime: node
     plan: free  # upgrade a 'starter' (~$7) antes del evento para evitar cold starts
-    buildCommand: npm install --prefix server && npm install --prefix client && npm run build --prefix client
+    buildCommand: npm install --prefix server && npm install --prefix client --include=dev && npm run build --prefix client
     startCommand: npm start --prefix server
     envVars:
       - key: NODE_ENV
