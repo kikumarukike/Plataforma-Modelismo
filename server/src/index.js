@@ -55,15 +55,18 @@ const isLocalOrigin = (origin) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(
 const isLanOrigin = (origin) => /^https?:\/\/(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/.test(origin);
 
 app.use(helmet());
-app.use(cors({
+app.use((req, res, next) => cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.includes(origin) || (process.env.NODE_ENV !== 'production' && (isLocalOrigin(origin) || isLanOrigin(origin)))) {
+    // Requests same-origin (SPA servida por este mismo server) siempre pasan.
+    let sameOrigin = false;
+    try { sameOrigin = origin && new URL(origin).host === req.headers.host; } catch { /* origin inválido */ }
+    if (!origin || sameOrigin || allowedOrigins.includes(origin) || (process.env.NODE_ENV !== 'production' && (isLocalOrigin(origin) || isLanOrigin(origin)))) {
       return callback(null, true);
     }
     return callback(new Error(`Origin ${origin} not allowed by CORS`));
   },
   credentials: true,
-}));
+})(req, res, next));
 app.use(express.json());
 app.use(cookieParser());
 app.use(morgan('dev'));
