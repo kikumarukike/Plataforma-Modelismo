@@ -8,10 +8,30 @@ const defaultApiBase = (() => {
   return `http://${isLocal ? 'localhost' : host}:4000/api`;
 })();
 
+// Contador global de requests en vuelo — alimenta el indicador de carga.
+let pendingCount = 0;
+const pendingListeners = new Set();
+export function subscribePending(fn) {
+  pendingListeners.add(fn);
+  return () => pendingListeners.delete(fn);
+}
+function trackPending(delta) {
+  pendingCount = Math.max(0, pendingCount + delta);
+  pendingListeners.forEach((fn) => fn(pendingCount));
+}
+function trackInstance(instance) {
+  instance.interceptors.request.use((config) => { trackPending(1); return config; });
+  instance.interceptors.response.use(
+    (response) => { trackPending(-1); return response; },
+    (error) => { trackPending(-1); return Promise.reject(error); }
+  );
+}
+
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || defaultApiBase,
   withCredentials: true,
 });
+trackInstance(api);
 
 api.interceptors.request.use((config) => {
   const token = getAccessToken();
@@ -27,6 +47,7 @@ export const judgeApi = axios.create({
   baseURL: import.meta.env.VITE_API_URL || defaultApiBase,
   withCredentials: true,
 });
+trackInstance(judgeApi);
 
 judgeApi.interceptors.request.use((config) => {
   const token = getJudgeAccessToken();

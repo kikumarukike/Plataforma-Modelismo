@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { setJudgeSession } from '../auth.js';
 import { Shell } from '../main.jsx';
 import { PasswordInput } from '../components/PasswordInput.jsx';
+import { usePending } from '../hooks.js';
 
 export function JudgeLoginPage() {
   const [events, setEvents] = useState([]);
@@ -15,6 +16,8 @@ export function JudgeLoginPage() {
     const to = new Date(); to.setHours(23, 59, 59, 999);
     api.get(`/events?from=${from.toISOString()}&to=${to.toISOString()}`).then((r) => setEvents(r.data));
   }, []);
+
+  const [pending, run] = usePending();
 
   async function submit(event) {
     event.preventDefault();
@@ -39,7 +42,7 @@ export function JudgeLoginPage() {
       <div className="card" style={{ maxWidth: 560 }}>
         <h1>Acceso de jueces</h1>
         {error && <p className="notice error">{error}</p>}
-        <form className="form" onSubmit={submit}>
+        <form className="form" onSubmit={(e) => run(() => submit(e))}>
           <label>
             Evento
             {events.length === 0
@@ -51,7 +54,7 @@ export function JudgeLoginPage() {
           </label>
           <label>Correo electrónico<input name="email" type="email" required /></label>
           <PasswordInput label="PIN" name="pin" required />
-          <button>Entrar al portal de jueces</button>
+          <button disabled={pending}>Entrar al portal de jueces</button>
         </form>
       </div>
     </Shell>

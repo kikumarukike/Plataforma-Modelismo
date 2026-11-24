@@ -4,6 +4,7 @@ import { Shell } from '../main.jsx';
 import { api } from '../api.js';
 import { getModelistProfile, onSessionChange } from '../auth.js';
 import { EntryFields } from '../components/EntryFields.jsx';
+import { usePending } from '../hooks.js';
 
 export function RegistrationPage() {
   const [events, setEvents] = useState([]);
@@ -22,6 +23,8 @@ export function RegistrationPage() {
       setEventId(response.data[0]?._id || '');
     });
   }, []);
+
+  const [pending, run] = usePending();
 
   async function submit(event) {
     event.preventDefault();
@@ -47,7 +50,7 @@ export function RegistrationPage() {
         {!profile && <p className="notice">Por favor <Link to="/modelist-account">inicia sesión o crea una cuenta de modelista</Link> antes de registrar un modelo.</p>}
         {profile && <p className="notice">Registrando como {profile.name} de {[profile.city, profile.state, profile.country].filter(Boolean).join(', ') || 'ubicación no proporcionada'}.</p>}
         {message && <p className="notice">{message}</p>}
-        <form className="form" onSubmit={submit}>
+        <form className="form" onSubmit={(e) => run(() => submit(e))}>
           <label>Evento<select value={eventId} onChange={(event) => setEventId(event.target.value)}>{events.filter((event) => !event.resultsGenerated).map((event) => <option key={event._id} value={event._id}>{event.name} — {new Date(event.date).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}</option>)}</select></label>
           {selectedEvent && selectedEvent.registrationOpen === false ? (
             <p className="notice">
@@ -57,7 +60,7 @@ export function RegistrationPage() {
           ) : (
             <>
               <EntryFields categories={selectedEvent?.categories || []} disciplinesById={disciplinesById} notesRows={3} />
-              <button disabled={!profile}>Enviar registro</button>
+              <button disabled={!profile || pending}>Enviar registro</button>
             </>
           )}
         </form>

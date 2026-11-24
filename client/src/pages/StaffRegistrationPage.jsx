@@ -5,6 +5,7 @@ import { EntryFields } from '../components/EntryFields.jsx';
 import { EntriesTable } from '../components/EntriesTable.jsx';
 import { CheckInButton, EditEntryButton, PrintPapeletaButton, UncheckInButton } from '../components/IconButtons.jsx';
 import { Shell } from '../main.jsx';
+import { usePending } from '../hooks.js';
 
 export function StaffRegistrationPage() {
   const [events, setEvents] = useState([]);
@@ -83,6 +84,8 @@ export function StaffRegistrationPage() {
     setCreatingNew(true);
     setModelistResults([]);
   }
+
+  const [pending, run] = usePending();
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -254,7 +257,7 @@ export function StaffRegistrationPage() {
 
       {editingEntry && (
         <Modal title={<>Editar modelo — <code>{editingEntry.displayCode || editingEntry.checkInCode}</code></>} onClose={() => setEditingEntry(null)}>
-          <form className="form" onSubmit={handleEditSubmit}>
+          <form className="form" onSubmit={(e) => run(() => handleEditSubmit(e))}>
             <EntryFields categories={selectedEvent.categories || []} disciplinesById={disciplinesById} entry={editingEntry} />
             {editingEntry.checkedIn && (
               <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--muted)' }}>
@@ -262,7 +265,7 @@ export function StaffRegistrationPage() {
               </p>
             )}
             <div className="actions">
-              <button>Guardar cambios</button>
+              <button disabled={pending}>Guardar cambios</button>
               <button type="button" className="secondary" onClick={() => setEditingEntry(null)}>Cancelar</button>
             </div>
           </form>
@@ -351,7 +354,7 @@ export function StaffRegistrationPage() {
           </p>
         )}
 
-        <form className="form" onSubmit={handleSubmit} onChange={() => setEntryDirty(true)}>
+        <form className="form" onSubmit={(e) => run(() => handleSubmit(e))} onChange={() => setEntryDirty(true)}>
           {creatingNew && (
             <fieldset style={{ border: '1px solid var(--border)', borderRadius: 6, padding: '0.75rem', marginBottom: '0.75rem' }}>
               <legend style={{ padding: '0 0.5rem', fontWeight: 600 }}>Datos del nuevo modelista</legend>

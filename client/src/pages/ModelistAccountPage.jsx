@@ -5,6 +5,7 @@ import { getAccessToken, getModelistProfile, getModelistRefreshToken, onSessionC
 import { Shell } from '../main.jsx';
 import { Turnstile } from '../components/Turnstile.jsx';
 import { PasswordInput } from '../components/PasswordInput.jsx';
+import { usePending } from '../hooks.js';
 
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
 
@@ -19,6 +20,8 @@ export function ModelistAccountPage() {
   const navigate = useNavigate();
 
   useEffect(() => onSessionChange(() => setProfile(getModelistProfile())), []);
+
+  const [pending, run] = usePending();
 
   async function submit(event) {
     event.preventDefault();
@@ -102,7 +105,7 @@ export function ModelistAccountPage() {
           <h1>Mi cuenta de modelista</h1>
           <p>Actualiza tus datos de modelista para mantener correcta la información de tus registros.</p>
           {message.text && <p className={message.error ? 'notice error' : 'notice'}>{message.text}</p>}
-          <form className="form" onSubmit={updateProfile} style={{ marginTop: '1rem' }}>
+          <form className="form" onSubmit={(e) => run(() => updateProfile(e))} style={{ marginTop: '1rem' }}>
             <label>Nombre<input name="name" defaultValue={profile.name || ''} required /></label>
             <label>Correo electrónico<input name="email" type="email" defaultValue={profile.email || ''} required /></label>
             <p style={{ margin: '-0.5rem 0 0', fontSize: '0.85rem' }}>
@@ -117,17 +120,17 @@ export function ModelistAccountPage() {
               <label>País<input name="country" defaultValue={profile.country || ''} required /></label>
               <label>Club<input name="club" defaultValue={profile.club || ''} /></label>
             </div>
-            <button>Guardar cambios</button>
+            <button disabled={pending}>Guardar cambios</button>
           </form>
 
           <hr style={{ margin: '1.5rem 0' }} />
           <h2>Cambiar contraseña</h2>
           {pwMessage.text && <p className={pwMessage.error ? 'notice error' : 'notice'}>{pwMessage.text}</p>}
-          <form className="form" onSubmit={changePassword}>
+          <form className="form" onSubmit={(e) => run(() => changePassword(e))}>
             <PasswordInput label="Contraseña actual" name="currentPassword" required />
             <PasswordInput label="Nueva contraseña" name="newPassword" minLength="8" required />
             <PasswordInput label="Confirmar nueva contraseña" name="confirmPassword" minLength="8" required />
-            <button>Cambiar contraseña</button>
+            <button disabled={pending}>Cambiar contraseña</button>
           </form>
         </div>
       </Shell>
@@ -145,18 +148,18 @@ export function ModelistAccountPage() {
           <button className={mode === 'register' ? '' : 'secondary'} onClick={() => setMode('register')}>Crear cuenta</button>
         </div>
         {mode === 'login' && forgotMode ? (
-          <form className="form" onSubmit={forgotPassword} style={{ marginTop: '1rem' }}>
+          <form className="form" onSubmit={(e) => run(() => forgotPassword(e))} style={{ marginTop: '1rem' }}>
             <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--muted)' }}>
               Te enviaremos un enlace para restablecer tu contraseña.
             </p>
             <label>Correo electrónico<input name="email" type="email" required /></label>
             <div className="actions">
-              <button>Enviar enlace</button>
+              <button disabled={pending}>Enviar enlace</button>
               <button type="button" className="secondary" onClick={() => setForgotMode(false)}>Volver</button>
             </div>
           </form>
         ) : (
-        <form className="form" onSubmit={submit} style={{ marginTop: '1rem' }}>
+        <form className="form" onSubmit={(e) => run(() => submit(e))} style={{ marginTop: '1rem' }}>
           {mode === 'register' && <label>Nombre<input name="name" required /></label>}
           <label>Correo electrónico<input name="email" type="email" required /></label>
           {mode === 'register' && <label>Número de teléfono<input name="phone" /></label>}
@@ -177,7 +180,7 @@ export function ModelistAccountPage() {
               />
             </div>
           )}
-          <button disabled={mode === 'register' && TURNSTILE_SITE_KEY && !captchaToken}>
+          <button disabled={pending || (mode === 'register' && TURNSTILE_SITE_KEY && !captchaToken)}>
             {mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta'}
           </button>
           {mode === 'login' && (

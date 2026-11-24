@@ -24,6 +24,7 @@ export function PasswordInput({ label, ...props }) {
         <input {...props} type={show ? 'text' : 'password'} />
         <button
           type="button"
+          tabIndex={-1}
           className="pw-toggle"
           onClick={() => setShow((v) => !v)}
           title={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}

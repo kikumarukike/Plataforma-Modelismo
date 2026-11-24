@@ -3,12 +3,15 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { Shell } from '../main.jsx';
 import { PasswordInput } from '../components/PasswordInput.jsx';
+import { usePending } from '../hooks.js';
 
 export function ResetPasswordPage() {
   const [params] = useSearchParams();
   const token = params.get('token');
   const [message, setMessage] = useState({ text: '', error: false });
   const [done, setDone] = useState(false);
+
+  const [pending, run] = usePending();
 
   async function submit(e) {
     e.preventDefault();
@@ -39,10 +42,10 @@ export function ResetPasswordPage() {
             <Link to="/modelist-account"><button>Ir a iniciar sesión</button></Link>
           </div>
         ) : (
-          <form className="form" onSubmit={submit} style={{ marginTop: '1rem' }}>
+          <form className="form" onSubmit={(e) => run(() => submit(e))} style={{ marginTop: '1rem' }}>
             <PasswordInput label="Nueva contraseña" name="password" minLength="8" required />
             <PasswordInput label="Confirmar contraseña" name="confirmPassword" minLength="8" required />
-            <button>Restablecer contraseña</button>
+            <button disabled={pending}>Restablecer contraseña</button>
           </form>
         )}
       </div>
