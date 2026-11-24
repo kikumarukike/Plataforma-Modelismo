@@ -5,6 +5,9 @@ import express from 'express';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import morgan from 'morgan';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
 import { connectDb } from './config/db.js';
 import { eventsRouter } from './routes/events.js';
 import { judgeRouter } from './routes/judge.js';
@@ -73,6 +76,16 @@ app.use('/api/modelists', modelistsRouter);
 app.use('/api/events', eventsRouter);
 app.use('/api/judge', judgeRouter);
 app.use('/api/audit', auditRouter);
+
+// Servir el build del cliente (producción o SERVE_CLIENT=true para probar local).
+const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
+if ((process.env.NODE_ENV === 'production' || process.env.SERVE_CLIENT === 'true') && fs.existsSync(clientDist)) {
+  app.use(express.static(clientDist));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    res.sendFile(path.join(clientDist, 'index.html'));
+  });
+}
 
 app.use((error, req, res, next) => {
   console.error(error);

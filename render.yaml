@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: modelismo
+    runtime: node
+    plan: starter
+    buildCommand: npm install --prefix server && npm install --prefix client && npm run build --prefix client
+    startCommand: npm start --prefix server
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false          # mongodb+srv://quique:...@appmodelismo.../hobby_events
+      - key: JWT_SECRET
+        generateValue: true  # Render genera un secreto aleatorio fuerte
+      - key: CLIENT_ORIGIN
+        sync: false          # https://modelismo.onrender.com (cuando se conozca la URL)
+      - key: TRUST_PROXY
+        value: "true"
+      - key: SMTP_HOST
+        value: smtp-relay.brevo.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
+      - key: VITE_TURNSTILE_SITE_KEY
+        sync: false          # necesaria en tiempo de build del cliente

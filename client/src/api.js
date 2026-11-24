@@ -2,6 +2,7 @@ import axios from 'axios';
 import { clearSession, getAccessToken, getJudgeAccessToken, getJudgeProfile, getJudgeRefreshToken, getModelistRefreshToken, setJudgeSession, setModelistSession } from './auth.js';
 
 const defaultApiBase = (() => {
+  if (import.meta.env.PROD) return '/api'; // mismo origen — Express sirve el build
   const host = window.location.hostname;
   const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
   return `http://${isLocal ? 'localhost' : host}:4000/api`;
