@@ -13,9 +13,9 @@ services:
       - key: JWT_SECRET
         generateValue: true  # Render genera un secreto aleatorio fuerte
       - key: SEED_SUPER_ADMIN_EMAIL
-        sync: false          # correo del super admin inicial (primer arranque)
+        sync: false          # opcional: solo si se quiere sembrar otro super admin
       - key: SEED_SUPER_ADMIN_PASSWORD
-        sync: false          # contraseña del super admin inicial (cambiarla luego)
+        sync: false          # sin estas vars, prod no crea ningún admin por defecto
       - key: CLIENT_ORIGIN
         sync: false          # https://modelismo.onrender.com (cuando se conozca la URL)
       - key: TRUST_PROXY

@@ -2,8 +2,20 @@ import bcrypt from 'bcryptjs';
 import { Modelist } from '../models/Modelist.js';
 
 export async function seedSuperAdmin() {
-  const email = process.env.SEED_SUPER_ADMIN_EMAIL || 'admin@example.com';
-  const password = process.env.SEED_SUPER_ADMIN_PASSWORD || 'admin1234';
+  const email = process.env.SEED_SUPER_ADMIN_EMAIL;
+  const password = process.env.SEED_SUPER_ADMIN_PASSWORD;
+
+  if (!email || !password) {
+    // En producción nunca se crea un admin con credenciales por defecto.
+    if (process.env.NODE_ENV !== 'production') {
+      await seedWith('admin@example.com', 'admin1234');
+    }
+    return;
+  }
+  await seedWith(email, password);
+}
+
+async function seedWith(email, password) {
 
   const existing = await Modelist.findOne({ email });
   if (existing) {
