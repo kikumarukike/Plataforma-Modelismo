@@ -20,7 +20,7 @@ function loadTurnstileScript() {
 
 // Widget de Cloudflare Turnstile. Llama onVerify(token) al resolverse y
 // onExpire() cuando el token caduca o falla. Expone reset() por ref.
-export function Turnstile({ siteKey, onVerify, onExpire, widgetRef, theme = 'light', appearance = 'interaction-only' }) {
+export function Turnstile({ siteKey, onVerify, onExpire, onError, widgetRef, theme = 'light', appearance = 'interaction-only' }) {
   const containerRef = useRef(null);
   const widgetIdRef = useRef(null);
 
@@ -34,10 +34,10 @@ export function Turnstile({ siteKey, onVerify, onExpire, widgetRef, theme = 'lig
         appearance,
         callback: (token) => onVerify?.(token),
         'expired-callback': () => onExpire?.(),
-        'error-callback': () => onExpire?.(),
+        'error-callback': (code) => { console.warn('turnstile error', code); onExpire?.(); onError?.(code); },
       });
       if (widgetRef) widgetRef.current = widgetIdRef.current;
-    }).catch(() => onExpire?.());
+    }).catch(() => { onExpire?.(); onError?.(); });
     return () => {
       cancelled = true;
       if (widgetIdRef.current != null) {

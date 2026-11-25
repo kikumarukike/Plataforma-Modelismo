@@ -52,7 +52,9 @@ export function RegistrationPage() {
         {message && <p className="notice">{message}</p>}
         <form className="form" onSubmit={(e) => run(() => submit(e))}>
           <label>Evento<select value={eventId} onChange={(event) => setEventId(event.target.value)}>{events.filter((event) => !event.resultsGenerated).map((event) => <option key={event._id} value={event._id}>{event.name} — {new Date(event.date).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}</option>)}</select></label>
-          {selectedEvent && selectedEvent.registrationOpen === false ? (
+          {events.filter((event) => !event.resultsGenerated).length === 0 ? (
+            <p className="notice">No hay eventos con registro de modelos disponible por ahora.</p>
+          ) : selectedEvent && selectedEvent.registrationOpen === false ? (
             <p className="notice">
               El registro de modelos para <strong>{selectedEvent.name}</strong> está cerrado.
               Si necesitas registrar un modelo o corregir un registro, acude a la mesa de registro del evento o contacta a un administrador.
@@ -60,7 +62,7 @@ export function RegistrationPage() {
           ) : (
             <>
               <EntryFields categories={selectedEvent?.categories || []} disciplinesById={disciplinesById} notesRows={3} />
-              <button disabled={!profile || pending}>Enviar registro</button>
+              <button disabled={!profile || pending || !eventId}>Enviar registro</button>
             </>
           )}
         </form>

@@ -36,6 +36,23 @@ function categoryLabel(event, catId) {
   return `${cat.number ? `${cat.number} · ` : ''}${cat.name}${disc ? ` (${disc.name})` : ''}`;
 }
 
+// La categoría va en recuadro sombreado — debe ubicarse de un vistazo junto al modelo.
+function drawCategoryBox(doc, event, catId) {
+  const x = MARGIN;
+  const w = doc.page.width - MARGIN * 2;
+  const y = doc.y;
+  const h = 34;
+  doc.save()
+    .roundedRect(x, y, w, h, 5)
+    .fillAndStroke('#eef2ff', '#c7d2fe')
+    .restore();
+  doc.font('Helvetica-Bold').fontSize(8).fillColor('#555')
+    .text('CATEGORÍA', x + 10, y + 6);
+  doc.font('Helvetica-Bold').fontSize(14).fillColor('#111')
+    .text(categoryLabel(event, catId), x + 10, y + 15, { width: w - 20 });
+  doc.y = y + h + 8;
+}
+
 // Una papeleta por modelo: media página para la mesa (anónima) + media página para el concursante (con nombre).
 export function buildPapeletasPDF(event, entries, res) {
   const doc = new PDFDocument({ size: 'LETTER', margin: MARGIN, autoFirstPage: false });
@@ -56,7 +73,7 @@ export function buildPapeletasPDF(event, entries, res) {
       .text(`Modelista N° ${entry.modelistCode || '—'}`);
     doc.fillColor('black').moveDown(0.3);
     drawField(doc, 'Modelo', entry.title, { bold: true, big: true });
-    drawField(doc, 'Categoría', categoryLabel(event, entry.category));
+    drawCategoryBox(doc, event, entry.category);
     drawField(doc, 'Escala', entry.scale);
     drawField(doc, 'Fabricante del kit', entry.kitManufacturer);
     drawField(doc, 'Comentarios', entry.notes || '—');
@@ -78,7 +95,7 @@ export function buildPapeletasPDF(event, entries, res) {
     doc.moveDown(0.3);
     drawField(doc, 'Modelista', `${entry.modelist?.name || '—'}${entry.modelistCode ? `  (${entry.modelistCode})` : ''}`, { bold: true });
     drawField(doc, 'Modelo', entry.title, { big: true });
-    drawField(doc, 'Categoría', categoryLabel(event, entry.category));
+    drawCategoryBox(doc, event, entry.category);
   });
 
   doc.end();

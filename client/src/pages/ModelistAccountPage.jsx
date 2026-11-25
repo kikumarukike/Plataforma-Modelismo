@@ -15,6 +15,7 @@ export function ModelistAccountPage() {
   const [pwMessage, setPwMessage] = useState({ text: '', error: false });
   const [profile, setProfile] = useState(getModelistProfile);
   const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaError, setCaptchaError] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
   const turnstileRef = useRef(null);
   const navigate = useNavigate();
@@ -175,9 +176,15 @@ export function ModelistAccountPage() {
               <Turnstile
                 siteKey={TURNSTILE_SITE_KEY}
                 widgetRef={turnstileRef}
-                onVerify={setCaptchaToken}
+                onVerify={(t) => { setCaptchaToken(t); setCaptchaError(false); }}
                 onExpire={() => setCaptchaToken('')}
+                onError={() => { setCaptchaToken(''); setCaptchaError(true); }}
               />
+              {captchaError && (
+                <p className="notice error" style={{ marginTop: '0.5rem' }}>
+                  No se pudo cargar la verificación anti-bot. Recarga la página; si continúa, avisa al administrador.
+                </p>
+              )}
             </div>
           )}
           <button disabled={pending || (mode === 'register' && TURNSTILE_SITE_KEY && !captchaToken)}>
