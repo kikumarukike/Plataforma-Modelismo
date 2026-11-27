@@ -19,10 +19,13 @@ export function ModelistAccountPage() {
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaError, setCaptchaError] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
+  const [formValid, setFormValid] = useState(false);
   const turnstileRef = useRef(null);
+  const formRef = useRef(null);
   const navigate = useNavigate();
 
   useEffect(() => onSessionChange(() => setProfile(getModelistProfile())), []);
+  useEffect(() => setFormValid(formRef.current?.checkValidity() ?? false), [mode]);
 
   const [pending, run] = usePending();
 
@@ -162,15 +165,18 @@ export function ModelistAccountPage() {
             </div>
           </form>
         ) : (
-        <form className="form" onSubmit={(e) => run(() => submit(e))} style={{ marginTop: '1rem' }}>
-          {mode === 'register' && <label>Nombre<input name="name" required /></label>}
-          <label>Correo electrónico<input name="email" type="email" required /></label>
+        <form ref={formRef} className="form" onChange={(e) => setFormValid(e.currentTarget.checkValidity())} onSubmit={(e) => run(() => submit(e))} style={{ marginTop: '1rem' }}>
+          <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--muted, #64748b)' }}>
+            Los campos marcados con <span className="req">*</span> son obligatorios.
+          </p>
+          {mode === 'register' && <label>Nombre<span className="req">*</span><input name="name" required /></label>}
+          <label>Correo electrónico<span className="req">*</span><input name="email" type="email" required /></label>
           {mode === 'register' && <label>Número de teléfono<input name="phone" /></label>}
-          <PasswordInput label="Contraseña" name="password" minLength="8" required />
+          <PasswordInput label={<>Contraseña<span className="req">*</span></>} name="password" minLength="8" required />
           {mode === 'register' && <div className="grid">
             <label>Ciudad<input name="city" /></label>
             <label>Estado / Provincia<input name="state" /></label>
-            <label>País<input name="country" required /></label>
+            <label>País<span className="req">*</span><input name="country" required /></label>
             <label>Club<input name="club" /></label>
           </div>}
           {mode === 'register' && TURNSTILE_SITE_KEY && (
@@ -189,7 +195,7 @@ export function ModelistAccountPage() {
               )}
             </div>
           )}
-          <button disabled={pending || (mode === 'register' && TURNSTILE_SITE_KEY && !captchaToken)}>
+          <button disabled={pending || !formValid || (mode === 'register' && TURNSTILE_SITE_KEY && !captchaToken)}>
             {mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta'}
           </button>
           {mode === 'login' && (
