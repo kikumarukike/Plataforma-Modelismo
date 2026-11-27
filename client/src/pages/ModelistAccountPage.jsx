@@ -12,7 +12,12 @@ const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
 export function ModelistAccountPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const mode = searchParams.get('mode') === 'register' ? 'register' : 'login';
-  const setMode = (m) => setSearchParams(m === 'register' ? { mode: 'register' } : {}, { replace: true });
+  const setMode = (m) => setSearchParams((prev) => {
+    const params = {};
+    if (m === 'register') params.mode = 'register';
+    if (prev.get('next')) params.next = prev.get('next');
+    return params;
+  }, { replace: true });
   const [message, setMessage] = useState({ text: '', error: false });
   const [pwMessage, setPwMessage] = useState({ text: '', error: false });
   const [profile, setProfile] = useState(getModelistProfile);
@@ -43,7 +48,8 @@ export function ModelistAccountPage() {
     try {
       const response = await api.post(`/modelist-auth/${mode}`, payload);
       setModelistSession(response.data.accessToken, response.data.modelist, response.data.refreshToken);
-      navigate('/register');
+      const next = searchParams.get('next');
+      navigate(next && next.startsWith('/') && !next.startsWith('//') ? next : '/register');
     } catch (error) {
       setMessage({ text: error.response?.data?.message || 'No se pudo completar la solicitud de la cuenta.', error: true });
       setCaptchaToken('');

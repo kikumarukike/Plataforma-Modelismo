@@ -1,6 +1,6 @@
 import { CalendarDays, ClipboardCheck, Medal, ShieldCheck, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { api } from './api.js';
 import { getModelistProfile, getModelistRefreshToken, onSessionChange, setModelistSession } from './auth.js';
 import { Shell } from './main.jsx';
@@ -15,6 +15,7 @@ import { ResetPasswordPage } from './pages/ResetPasswordPage.jsx';
 import { StaffRegistrationPage } from './pages/StaffRegistrationPage.jsx';
 
 function RequireAuth({ children, requireRole }) {
+  const location = useLocation();
   const [status, setStatus] = useState(() => getModelistProfile() ? 'ok' : 'checking');
   const [profile, setProfile] = useState(getModelistProfile);
 
@@ -40,7 +41,10 @@ function RequireAuth({ children, requireRole }) {
   }, [status]);
 
   if (status === 'checking') return null;
-  if (status === 'denied') return <Navigate to="/" replace />;
+  if (status === 'denied') {
+    const next = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/modelist-account?next=${next}`} replace />;
+  }
 
   if (requireRole && !requireRole(profile)) return <Navigate to="/" replace />;
 
@@ -89,7 +93,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
-      <Route path="/register" element={<RegistrationPage />} />
+      <Route path="/register" element={<RequireAuth><RegistrationPage /></RequireAuth>} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/modelist-account" element={<ModelistAccountPage />} />
