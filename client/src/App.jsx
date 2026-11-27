@@ -48,15 +48,27 @@ function RequireAuth({ children, requireRole }) {
 }
 
 function HomePage() {
+  const [profile, setProfile] = useState(getModelistProfile);
+  useEffect(() => onSessionChange(() => setProfile(getModelistProfile())), []);
+
   return (
     <Shell>
       <section className="hero">
         <p className="badge">Registro y jueceo inspirado en IPMS</p>
-        <h1>Organiza concursos de modelismo con menos caos y más justicia.</h1>
-        <p>Registra modelistas, confirma únicamente los modelos que llegan al evento, asigna jueces elegibles de forma equilibrada, anonimiza las entradas y calcula ganadores por categoría con preselección y puntuación por criterios.</p>
+        <h1>Registra tus modelos antes del evento y lleva el historial de tus participaciones.</h1>
+        <p>Crea tu cuenta de modelista, inscribe tus modelos al concurso, lleva tu código de registro el día del evento y conserva el registro de tus participaciones y resultados.</p>
         <div className="actions">
-          <Link to="/register"><button>Registrar un modelo</button></Link>
-          <Link to="/admin"><button className="secondary">Administrar evento</button></Link>
+          {profile ? (
+            <>
+              <Link to="/register"><button>Registrar un modelo</button></Link>
+              <Link to="/modelist-account"><button className="secondary">Mi cuenta</button></Link>
+            </>
+          ) : (
+            <>
+              <Link to="/modelist-account?mode=register"><button>Registrar cuenta</button></Link>
+              <Link to="/modelist-account"><button className="secondary">Iniciar sesión</button></Link>
+            </>
+          )}
         </div>
       </section>
       <section className="grid" style={{ marginTop: '1rem' }}>
@@ -78,7 +90,7 @@ export function App() {
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/modelist-account" element={<ModelistAccountPage />} />
-      <Route path="/admin" element={<RequireAuth requireRole={(p) => ['super_admin', 'admin'].includes(p?.systemRole)}><AdminPage /></RequireAuth>} />
+      <Route path="/admin" element={<RequireAuth requireRole={(p) => ['super_admin', 'admin', 'event_admin'].includes(p?.systemRole)}><AdminPage /></RequireAuth>} />
       <Route path="/staff-registration" element={<RequireAuth requireRole={(p) => ['super_admin', 'admin'].includes(p?.systemRole) || p?.isEventAdmin}><StaffRegistrationPage /></RequireAuth>} />
       <Route path="/check-in/:eventId" element={<CheckInPage />} />
       <Route path="/judge-login" element={<JudgeLoginPage />} />

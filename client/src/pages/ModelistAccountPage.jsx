@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { getAccessToken, getModelistProfile, getModelistRefreshToken, onSessionChange, setModelistSession } from '../auth.js';
 import { Shell } from '../main.jsx';
@@ -10,7 +10,9 @@ import { usePending } from '../hooks.js';
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
 
 export function ModelistAccountPage() {
-  const [mode, setMode] = useState('login');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const mode = searchParams.get('mode') === 'register' ? 'register' : 'login';
+  const setMode = (m) => setSearchParams(m === 'register' ? { mode: 'register' } : {}, { replace: true });
   const [message, setMessage] = useState({ text: '', error: false });
   const [pwMessage, setPwMessage] = useState({ text: '', error: false });
   const [profile, setProfile] = useState(getModelistProfile);
