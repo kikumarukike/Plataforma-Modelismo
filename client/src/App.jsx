@@ -78,6 +78,9 @@ function HomePage() {
         <div className="card"><ClipboardCheck /><h3>Jueceo en dos pasos</h3><p>Los jueces preseleccionan cinco entradas y después califican finalistas con criterios estilo IPMS.</p></div>
         <div className="card"><Medal /><h3>Resultados</h3><p>Calcula posiciones por categoría sin exponer las calificaciones individuales de los jueces.</p></div>
       </section>
+      <section style={{ marginTop: '1.5rem', textAlign: 'center', color: 'var(--muted)' }}>
+        <p>¿Eres juez de un evento? <Link to="/judge-login">Accede al portal de jueces</Link></p>
+      </section>
     </Shell>
   );
 }

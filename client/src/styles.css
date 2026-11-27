@@ -262,3 +262,50 @@ button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+/* ---- Móvil ---- */
+@media (max-width: 640px) {
+  .topbar {
+    padding: 0.6rem 1rem;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.75rem;
+  }
+
+  nav {
+    gap: 0.4rem 0.75rem;
+    flex-wrap: wrap;
+    font-size: 0.9rem;
+  }
+
+  .container {
+    padding: 1rem;
+  }
+
+  .hero {
+    padding: 1.5rem;
+    border-radius: 18px;
+  }
+
+  .hero h1 {
+    font-size: 1.9rem;
+    line-height: 1.1;
+  }
+
+  .card {
+    padding: 1rem;
+  }
+
+  /* Las tablas con muchas columnas hacen scroll horizontal propio
+     en vez de desbordar la página. */
+  .table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    white-space: nowrap;
+  }
+
+  .table td, .table th {
+    white-space: normal;
+    min-width: 90px;
+  }
+}
