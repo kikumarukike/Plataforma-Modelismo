@@ -169,14 +169,14 @@ export function ModelistAccountPage() {
           <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--muted, #64748b)' }}>
             Los campos marcados con <span className="req">*</span> son obligatorios.
           </p>
-          {mode === 'register' && <label>Nombre<span className="req">*</span><input name="name" required /></label>}
-          <label>Correo electrónico<span className="req">*</span><input name="email" type="email" required /></label>
+          {mode === 'register' && <label><span>Nombre<span className="req">*</span></span><input name="name" required /></label>}
+          <label><span>Correo electrónico<span className="req">*</span></span><input name="email" type="email" required /></label>
           {mode === 'register' && <label>Número de teléfono<input name="phone" /></label>}
-          <PasswordInput label={<>Contraseña<span className="req">*</span></>} name="password" minLength="8" required />
+          <PasswordInput label={<span>Contraseña<span className="req">*</span></span>} name="password" minLength="8" required />
           {mode === 'register' && <div className="grid">
             <label>Ciudad<input name="city" /></label>
             <label>Estado / Provincia<input name="state" /></label>
-            <label>País<span className="req">*</span><input name="country" required /></label>
+            <label><span>País<span className="req">*</span></span><input name="country" required /></label>
             <label>Club<input name="club" /></label>
           </div>}
           {mode === 'register' && TURNSTILE_SITE_KEY && (
