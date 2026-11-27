@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Navigate } from 'react-router-dom';
 import { judgeApi } from '../api.js';
 import { getJudgeProfile } from '../auth.js';
 import { ConfirmModal } from '../components/Modal.jsx';
@@ -19,6 +20,7 @@ export function JudgeWorkbenchPage() {
   const profile = getJudgeProfile() || {};
 
   useEffect(() => {
+    if (!profile.id) return;
     judgeApi.get('/judge/assignments').then((response) => {
       setAssignments(response.data);
       setCategoryId(response.data[0]?.category || '');
@@ -112,6 +114,8 @@ export function JudgeWorkbenchPage() {
       setMessage(err.response?.data?.message || 'No se pudieron cerrar las calificaciones.');
     }
   }
+
+  if (!profile.id) return <Navigate to="/judge-login" replace />;
 
   return (
     <Shell>

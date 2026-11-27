@@ -99,7 +99,7 @@ export function App() {
       <Route path="/modelist-account" element={<ModelistAccountPage />} />
       <Route path="/admin" element={<RequireAuth requireRole={(p) => ['super_admin', 'admin', 'event_admin'].includes(p?.systemRole)}><AdminPage /></RequireAuth>} />
       <Route path="/staff-registration" element={<RequireAuth requireRole={(p) => ['super_admin', 'admin'].includes(p?.systemRole) || p?.isEventAdmin}><StaffRegistrationPage /></RequireAuth>} />
-      <Route path="/check-in/:eventId" element={<CheckInPage />} />
+      <Route path="/check-in/:eventId" element={<RequireAuth requireRole={(p) => ['super_admin', 'admin'].includes(p?.systemRole) || p?.isEventAdmin}><CheckInPage /></RequireAuth>} />
       <Route path="/judge-login" element={<JudgeLoginPage />} />
       <Route path="/judge" element={<JudgeWorkbenchPage />} />
     </Routes>
