@@ -54,7 +54,17 @@ const isLocalOrigin = (origin) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(
 // En desarrollo también se aceptan orígenes de red local (pruebas desde móviles/tablets).
 const isLanOrigin = (origin) => /^https?:\/\/(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/.test(origin);
 
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+      // Cloudflare Turnstile: script del widget + iframe del desafío.
+      'script-src': ["'self'", 'https://challenges.cloudflare.com'],
+      'frame-src': ["'self'", 'https://challenges.cloudflare.com'],
+      'connect-src': ["'self'", 'https://challenges.cloudflare.com'],
+    },
+  },
+}));
 app.use((req, res, next) => cors({
   origin(origin, callback) {
     // Requests same-origin (SPA servida por este mismo server) siempre pasan.
