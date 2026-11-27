@@ -6,6 +6,37 @@ export function smtpEnabled() {
   return !!process.env.SMTP_HOST;
 }
 
+// Email habilitado con API HTTP de Brevo o SMTP — la API evita el bloqueo de
+// puertos SMTP salientes que aplican algunos hosts (p. ej. Render free tier).
+export function emailEnabled() {
+  return smtpEnabled() || !!process.env.BREVO_API_KEY;
+}
+
+function parseFrom() {
+  const raw = process.env.SMTP_FROM || process.env.SMTP_USER || '';
+  const m = raw.match(/^"?([^"<]+?)"?\s*<([^>]+)>/);
+  return m ? { name: m[1].trim(), email: m[2].trim() } : { email: raw };
+}
+
+async function sendViaBrevoApi({ to, subject, text, html }) {
+  const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': process.env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({
+      sender: parseFrom(),
+      to: [{ email: to }],
+      subject,
+      textContent: text,
+      htmlContent: html,
+    }),
+  });
+  if (!resp.ok) {
+    const body = await resp.text().catch(() => '');
+    throw new Error(`Brevo API ${resp.status}: ${body.slice(0, 300)}`);
+  }
+  return { sent: true };
+}
+
 function getTransporter() {
   if (!transporter) {
     transporter = nodemailer.createTransport({
@@ -24,6 +55,9 @@ function clientBase() {
 }
 
 export async function sendMail({ to, subject, text, html }) {
+  if (process.env.BREVO_API_KEY) {
+    return sendViaBrevoApi({ to, subject, text, html });
+  }
   if (!smtpEnabled()) {
     // Dev sin SMTP: el contenido del correo va a la consola del server.
     console.log(`[email:dev] to=${to} subject="${subject}"\n${text}`);

@@ -8,7 +8,7 @@ import { RefreshToken } from '../models/RefreshToken.js';
 import { clearRefreshCookie, issueRefreshToken, rotateRefreshToken, setRefreshCookie, signAccessToken } from '../utils/authTokens.js';
 import { verifyCaptcha } from '../utils/captcha.js';
 import { issueEmailToken, consumeEmailToken } from '../utils/emailTokens.js';
-import { sendVerificationEmail, sendPasswordResetEmail, smtpEnabled } from '../utils/email.js';
+import { sendVerificationEmail, sendPasswordResetEmail, emailEnabled } from '../utils/email.js';
 
 export const modelistAuthRouter = express.Router();
 
@@ -78,13 +78,18 @@ modelistAuthRouter.post('/register', async (req, res, next) => {
     const { token: refreshToken, expiresAt } = await issueRefreshToken('modelist', modelist._id);
     setRefreshCookie(res, refreshToken, expiresAt);
 
-    // Correo de verificación si la cuenta tiene email. Sin SMTP el link va a la consola del server.
+    // Correo de verificación si la cuenta tiene email. Si el envío falla la cuenta
+    // igual se crea — el usuario puede reenviarlo desde el banner de verificación.
     if (modelist.email && !modelist.emailVerified) {
-      const verifyToken = await issueEmailToken(modelist._id);
-      await sendVerificationEmail(modelist, verifyToken);
+      try {
+        const verifyToken = await issueEmailToken(modelist._id);
+        await sendVerificationEmail(modelist, verifyToken);
+      } catch (err) {
+        console.error('[email] verificación no enviada:', err.message);
+      }
     }
 
-    res.status(201).json({ accessToken, refreshToken, refreshExpiresAt: expiresAt, modelist: publicModelist(modelist, isEventAdmin), verificationRequired: !!modelist.email && !modelist.emailVerified && smtpEnabled() });
+    res.status(201).json({ accessToken, refreshToken, refreshExpiresAt: expiresAt, modelist: publicModelist(modelist, isEventAdmin), verificationRequired: !!modelist.email && !modelist.emailVerified && emailEnabled() });
   } catch (error) {
     if (error.code === 11000) {
       const field = Object.keys(error.keyPattern || {})[0];
@@ -268,7 +273,7 @@ modelistAuthRouter.patch('/me', requireAuth, requireRole('modelist'), async (req
     await modelist.save();
 
     let verificationSent = false;
-    if (emailChanged && modelist.email && smtpEnabled()) {
+    if (emailChanged && modelist.email && emailEnabled()) {
       const verifyToken = await issueEmailToken(modelist._id);
       await sendVerificationEmail(modelist, verifyToken);
       verificationSent = true;

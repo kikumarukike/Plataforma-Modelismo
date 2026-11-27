@@ -3,7 +3,7 @@ import express from 'express';
 import { requireAuth, requireRole, requireStaff, requireSystemRole } from '../middleware/auth.js';
 import { Modelist } from '../models/Modelist.js';
 import { buildChangeDescription, logAudit } from '../utils/audit.js';
-import { sendPasswordResetEmail, smtpEnabled } from '../utils/email.js';
+import { sendPasswordResetEmail, emailEnabled } from '../utils/email.js';
 import { issueEmailToken } from '../utils/emailTokens.js';
 
 export const modelistsRouter = express.Router();

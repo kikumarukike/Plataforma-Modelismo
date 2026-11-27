@@ -11,7 +11,7 @@ import { assignJudgesForEvent } from '../services/judgeAssignment.js';
 import { getCategoryResults, computePlacements, weightedScore } from '../services/results.js';
 import { buildPapeletasPDF } from '../services/papeleta.js';
 import { buildResultsPDF } from '../services/resultsPdf.js';
-import { smtpEnabled } from '../utils/email.js';
+import { emailEnabled } from '../utils/email.js';
 import { createPublicCode, sequentialCode, sequentialModelistCode } from '../utils/tokens.js';
 
 export const eventsRouter = express.Router();
@@ -387,7 +387,7 @@ eventsRouter.post('/:eventId/register-entry', requireAuth, requireRole('modelist
     if (resolved.error) return res.status(400).json({ message: resolved.error });
 
     const modelist = await Modelist.findById(req.user.modelist);
-    if (smtpEnabled() && modelist.email && !modelist.emailVerified) {
+    if (emailEnabled() && modelist.email && !modelist.emailVerified) {
       return res.status(403).json({ message: 'Verifica tu correo electrónico antes de registrar modelos. Revisa tu bandeja o solicita un nuevo enlace desde tu cuenta.' });
     }
     const seqEvent = await Event.findByIdAndUpdate(
