@@ -6,6 +6,7 @@ import { EntriesTable } from '../components/EntriesTable.jsx';
 import { CheckInButton, EditEntryButton, PrintPapeletaButton, UncheckInButton } from '../components/IconButtons.jsx';
 import { Shell } from '../main.jsx';
 import { usePending } from '../hooks.js';
+import { ellipsize } from '../text.js';
 
 export function StaffRegistrationPage() {
   const [events, setEvents] = useState([]);
@@ -228,7 +229,7 @@ export function StaffRegistrationPage() {
               <option value="">Selecciona un evento…</option>
               {events.filter((ev) => !ev.resultsGenerated).map((ev) => (
                 <option key={ev._id} value={ev._id}>
-                  {ev.name} — {new Date(ev.date).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  {ellipsize(`${ev.name} — ${new Date(ev.date).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}`)}
                 </option>
               ))}
             </select>

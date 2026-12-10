@@ -83,7 +83,7 @@ ${url}
 El enlace caduca en 24 horas. Si no creaste esta cuenta puedes ignorar este correo.`;
   return sendMail({
     to: modelist.email,
-    subject: 'Confirma tu correo — Jueceo de Modelismo',
+    subject: 'Confirma tu correo — Concursos de Modelismo',
     text,
     html: `<p>Hola ${modelist.name},</p><p>Confirma tu correo electrónico para completar tu cuenta de modelista:</p><p><a href="${url}">${url}</a></p><p style="color:#666;font-size:0.9em">El enlace caduca en 24 horas. Si no creaste esta cuenta puedes ignorar este correo.</p>`,
   });
@@ -99,7 +99,7 @@ ${url}
 El enlace caduca en 1 hora y solo puede usarse una vez. Si no solicitaste el cambio, ignora este correo — tu contraseña sigue igual.`;
   return sendMail({
     to: modelist.email,
-    subject: 'Restablecer contraseña — Jueceo de Modelismo',
+    subject: 'Restablecer contraseña — Concursos de Modelismo',
     text,
     html: `<p>Hola ${modelist.name},</p><p>Recibimos una solicitud para restablecer la contraseña de tu cuenta de modelista:</p><p><a href="${url}">${url}</a></p><p style="color:#666;font-size:0.9em">El enlace caduca en 1 hora y solo puede usarse una vez. Si no solicitaste el cambio, ignora este correo — tu contraseña sigue igual.</p>`,
   });

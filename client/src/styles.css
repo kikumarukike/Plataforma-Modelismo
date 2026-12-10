@@ -72,10 +72,130 @@ label {
   font-weight: 900;
 }
 
-nav {
+.nav-desktop {
   align-items: center;
   display: flex;
-  gap: 1rem;
+  gap: 0.35rem;
+}
+
+.nav-desktop a:not(.session-chip) {
+  border-radius: 999px;
+  color: #475569;
+  font-size: 0.95rem;
+  font-weight: 600;
+  padding: 0.45rem 0.85rem;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.nav-desktop a:not(.session-chip):hover {
+  background: #eff4ff;
+  color: #1d4ed8;
+}
+
+.nav-desktop a:not(.session-chip).active {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.session-chip {
+  margin-left: 0.5rem;
+}
+
+.menu-toggle,
+.mobile-identity,
+.mobile-menu {
+  display: none;
+}
+
+.judge-promo {
+  align-items: flex-start;
+  background: white;
+  border: 1px solid #dbe3ef;
+  border-radius: 20px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  padding: 1rem 1.25rem;
+}
+
+.judge-promo-text strong {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.judge-promo-text svg {
+  color: #1d4ed8;
+  flex-shrink: 0;
+}
+
+.judge-promo-text p {
+  color: #475569;
+  margin: 0.15rem 0 0;
+}
+
+/* Tarjeta seleccionable (preselección de jueces) — el tap marca/desmarca */
+.select-card {
+  background: white;
+  border: 2px solid #dbe3ef;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  color: #162033;
+  cursor: pointer;
+  display: grid;
+  font-weight: 400;
+  gap: 0.25rem;
+  padding: 0.9rem 1rem;
+  position: relative;
+  text-align: left;
+  transition: border-color 120ms ease, box-shadow 120ms ease, background 120ms ease;
+}
+
+.select-card:hover {
+  border-color: #93c5fd;
+}
+
+.select-card strong {
+  padding-right: 1.75rem;
+}
+
+.select-card .select-title {
+  font-weight: 500;
+}
+
+.select-card .select-meta {
+  color: #64748b;
+  font-size: 0.85rem;
+}
+
+.select-card.selected {
+  background: #eff6ff;
+  border-color: #1d4ed8;
+  box-shadow: 0 8px 24px rgba(29, 78, 216, 0.18);
+}
+
+.select-check {
+  align-items: center;
+  border: 2px solid #cbd5e1;
+  border-radius: 50%;
+  color: transparent;
+  display: inline-flex;
+  font-size: 0.8rem;
+  font-weight: 800;
+  height: 1.4rem;
+  justify-content: center;
+  position: absolute;
+  right: 0.6rem;
+  top: 0.6rem;
+  width: 1.4rem;
+}
+
+.select-card.selected .select-check {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: white;
 }
 
 .session-chip {
@@ -277,10 +397,93 @@ button:disabled {
     gap: 0.4rem 0.75rem;
   }
 
-  nav {
-    gap: 0.4rem 0.75rem;
-    flex-wrap: wrap;
+  .brand,
+  .nav-desktop {
+    display: none;
+  }
+
+  .mobile-identity {
+    align-items: center;
+    display: inline-flex;
+    min-width: 0;
+  }
+
+  .mobile-identity .session-chip {
+    margin-left: 0;
+    max-width: 58vw;
+  }
+
+  .mobile-identity .session-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-identity-link {
+    color: #1d4ed8;
     font-size: 0.9rem;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .menu-toggle {
+    align-items: center;
+    background: none;
+    border: 1px solid #dbe3ef;
+    border-radius: 10px;
+    color: #334155;
+    display: inline-flex;
+    justify-content: center;
+    padding: 0.45rem;
+  }
+
+  .mobile-menu {
+    background: white;
+    border-bottom: 1px solid #dbe3ef;
+    box-shadow: 0 12px 24px rgba(15, 23, 42, 0.08);
+    display: block;
+    padding: 0.75rem 1rem 1rem;
+  }
+
+  .mobile-menu-brand {
+    color: #1d4ed8;
+    display: inline-block;
+    font-weight: 800;
+    margin: 0 0 0.5rem;
+  }
+
+  .menu-group {
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    padding: 0.4rem 0;
+  }
+
+  .menu-group:first-of-type {
+    border-top: 0;
+  }
+
+  .menu-group-label {
+    color: #94a3b8;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    margin: 0 0 0.25rem;
+    text-transform: uppercase;
+  }
+
+  .menu-group a {
+    border-radius: 10px;
+    color: #334155;
+    font-weight: 600;
+    padding: 0.55rem 0.75rem;
+  }
+
+  .menu-group a.active {
+    background: #dbeafe;
+    color: #1d4ed8;
   }
 
   .container {
@@ -301,13 +504,52 @@ button:disabled {
     padding: 1rem;
   }
 
-  /* Las tablas con muchas columnas hacen scroll horizontal propio
-     en vez de desbordar la página. */
+  /* Tarjetas de features: ícono junto al título, texto abajo */
+  .features .card {
+    align-items: center;
+    column-gap: 0.6rem;
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+
+  .features .card h3 {
+    margin: 0;
+  }
+
+  .features .card p {
+    grid-column: 1 / -1;
+    margin: 0.5rem 0 0;
+  }
+
+  /* Las tablas con muchas columnas hacen scroll propio en vez de
+     desbordar la página; el encabezado y la última columna (acciones)
+     quedan fijos. */
   .table {
     display: block;
-    overflow-x: auto;
+    max-height: 75vh;
+    overflow: auto;
     -webkit-overflow-scrolling: touch;
     white-space: nowrap;
+  }
+
+  .table thead th {
+    background: white;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
+  .table td:last-child,
+  .table th:last-child {
+    background: white;
+    border-left: 1px solid #e2e8f0;
+    position: sticky;
+    right: 0;
+    z-index: 1;
+  }
+
+  .table thead th:last-child {
+    z-index: 3;
   }
 
   .table td, .table th {

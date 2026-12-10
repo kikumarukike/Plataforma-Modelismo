@@ -151,12 +151,23 @@ export function JudgeWorkbenchPage() {
           <>
             <p>{selected.length}/{maxSelectable} seleccionados</p>
             <div className="grid">
-              {entries.map((entry) => (
-                <label key={entry._id} className="card">
-                  <input type="checkbox" checked={selected.includes(entry._id)} onChange={() => toggle(entry._id)} />
-                  <strong>{entry.displayCode || entry.checkInCode}</strong>{entry.title}<span>{entry.scale} {entry.kitManufacturer}</span>
-                </label>
-              ))}
+              {entries.map((entry) => {
+                const isSelected = selected.includes(entry._id);
+                return (
+                  <button
+                    type="button"
+                    key={entry._id}
+                    className={`select-card${isSelected ? ' selected' : ''}`}
+                    onClick={() => toggle(entry._id)}
+                    aria-pressed={isSelected}
+                  >
+                    <span className="select-check" aria-hidden="true">{isSelected ? '✓' : ''}</span>
+                    <strong>{entry.displayCode || entry.checkInCode}</strong>
+                    <span className="select-title">{entry.title}</span>
+                    <span className="select-meta">{[entry.scale, entry.kitManufacturer].filter(Boolean).join(' · ')}</span>
+                  </button>
+                );
+              })}
             </div>
             <button disabled={selected.length !== maxSelectable} onClick={() => setConfirmPreselect(true)}>Enviar preselección</button>
           </>

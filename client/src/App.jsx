@@ -75,15 +75,19 @@ function HomePage() {
           )}
         </div>
       </section>
-      <section className="grid" style={{ marginTop: '1rem' }}>
+      <section className="judge-promo">
+        <div className="judge-promo-text">
+          <strong><ShieldCheck size={18} />¿Vas a juzgar un evento?</strong>
+          <p>Asignación equitativa, anonimato y calificación en dos pasos.</p>
+        </div>
+        <Link to="/judge-login"><button>Acceso de jueces</button></Link>
+      </section>
+      <section className="grid features" style={{ marginTop: '1rem' }}>
         <div className="card"><CalendarDays /><h3>Eventos y categorías</h3><p>Crea disciplinas por evento como Gundam, aviones, tanques, autos, barcos y más.</p></div>
         <div className="card"><Users /><h3>Jueces equilibrados</h3><p>Asigna jueces de la forma más pareja posible, respetando conflictos y disciplinas aptas.</p></div>
         <div className="card"><ShieldCheck /><h3>Jueceo anónimo</h3><p>Las pantallas de jueces ocultan la identidad del modelista y muestran sólo la información del modelo y el código de registro.</p></div>
         <div className="card"><ClipboardCheck /><h3>Jueceo en dos pasos</h3><p>Los jueces preseleccionan cinco entradas y después califican finalistas con criterios estilo IPMS.</p></div>
         <div className="card"><Medal /><h3>Resultados</h3><p>Calcula posiciones por categoría sin exponer las calificaciones individuales de los jueces.</p></div>
-      </section>
-      <section style={{ marginTop: '1.5rem', textAlign: 'center', color: 'var(--muted)' }}>
-        <p>¿Eres juez de un evento? <Link to="/judge-login">Accede al portal de jueces</Link></p>
       </section>
     </Shell>
   );
