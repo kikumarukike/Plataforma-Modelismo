@@ -10,7 +10,7 @@ const modelistSchema = new mongoose.Schema(
     state: { type: String, trim: true },
     country: { type: String, trim: true },
     club: { type: String, trim: true },
-    systemRole: { type: String, enum: ['super_admin', 'admin', 'modelist'], default: 'modelist' },
+    systemRole: { type: String, enum: ['super_admin', 'admin', 'event_admin', 'modelist'], default: 'modelist' },
     emailVerified: { type: Boolean, default: false },
     emailVerifiedAt: { type: Date },
   },

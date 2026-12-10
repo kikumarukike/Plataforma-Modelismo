@@ -102,6 +102,9 @@ if ((process.env.NODE_ENV === 'production' || process.env.SERVE_CLIENT === 'true
 
 app.use((error, req, res, next) => {
   console.error(error);
+  if (error.name === 'ValidationError' || error.name === 'CastError') {
+    return res.status(400).json({ message: 'Datos inválidos en la solicitud.' });
+  }
   const status = error.status || 500;
   res.status(status).json({ message: status < 500 ? error.message : 'Error interno del servidor.' });
 });
