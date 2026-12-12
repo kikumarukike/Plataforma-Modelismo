@@ -1,9 +1,4 @@
-export function toDateInput(iso) {
-  const d = new Date(iso);
-  if (isNaN(d)) return '';
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
+import { toDateInput } from '../text.js';
 
 export function EventFields({ initial = {} }) {
   const today = toDateInput(new Date());

@@ -4,6 +4,13 @@ export function ellipsize(text, max = 42) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
+export function toDateInput(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 // "19 nov 2026" o "19 – 20 nov 2026" cuando el evento dura varios días.
 export function eventDateLabel(event, monthStyle = 'short') {
   const start = new Date(event.date);

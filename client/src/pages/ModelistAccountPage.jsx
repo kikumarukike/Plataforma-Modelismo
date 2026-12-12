@@ -6,6 +6,7 @@ import { Shell } from '../main.jsx';
 import { Turnstile } from '../components/Turnstile.jsx';
 import { PasswordInput } from '../components/PasswordInput.jsx';
 import { usePending } from '../hooks.js';
+import { toDateInput } from '../text.js';
 
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
 
@@ -127,6 +128,7 @@ export function ModelistAccountPage() {
             </p>
             <label>Número de teléfono<input name="phone" defaultValue={profile.phone || ''} /></label>
             <div className="grid">
+              <label>Fecha de nacimiento<input name="birthDate" type="date" defaultValue={toDateInput(profile.birthDate)} /></label>
               <label>Ciudad<input name="city" defaultValue={profile.city || ''} /></label>
               <label>Estado / Provincia<input name="state" defaultValue={profile.state || ''} /></label>
               <label>País<input name="country" defaultValue={profile.country || ''} required /></label>
@@ -180,6 +182,7 @@ export function ModelistAccountPage() {
           {mode === 'register' && <label>Número de teléfono<input name="phone" /></label>}
           <PasswordInput label={<span>Contraseña<span className="req">*</span></span>} name="password" minLength="8" required />
           {mode === 'register' && <div className="grid">
+            <label>Fecha de nacimiento<input name="birthDate" type="date" /></label>
             <label>Ciudad<input name="city" /></label>
             <label>Estado / Provincia<input name="state" /></label>
             <label><span>País<span className="req">*</span></span><input name="country" required /></label>

@@ -8,6 +8,7 @@ import { JudgeAssignment } from '../models/JudgeAssignment.js';
 import { Modelist } from '../models/Modelist.js';
 import { requireAuth, requireEventAdmin, requireRole, requireSystemRole } from '../middleware/auth.js';
 import { assignJudgesForEvent } from '../services/judgeAssignment.js';
+import { parseDateOnly } from '../utils/dates.js';
 import { getCategoryResults, computePlacements, weightedScore } from '../services/results.js';
 import { buildPapeletasPDF } from '../services/papeleta.js';
 import { buildResultsPDF } from '../services/resultsPdf.js';
@@ -891,7 +892,7 @@ eventsRouter.post('/:eventId/staff-register-entry', requireAuth, requireRole('mo
       return res.status(400).json({ message: 'El registro está cerrado para este evento. Reábrelo para registrar más modelos.' });
     }
 
-    const { modelistEmail, modelistName, modelistPhone, modelistCity, modelistState, modelistCountry, modelistClub, checkedIn, ...entryFields } = req.body;
+    const { modelistEmail, modelistName, modelistPhone, modelistCity, modelistState, modelistCountry, modelistClub, modelistBirthDate, checkedIn, ...entryFields } = req.body;
 
     let modelist = modelistEmail ? await Modelist.findOne({ email: modelistEmail.toLowerCase().trim() }) : null;
 
@@ -907,6 +908,7 @@ eventsRouter.post('/:eventId/staff-register-entry', requireAuth, requireRole('mo
         state: modelistState || undefined,
         country: modelistCountry || undefined,
         club: modelistClub || undefined,
+        birthDate: modelistBirthDate ? parseDateOnly(modelistBirthDate) : undefined,
       });
     }
 

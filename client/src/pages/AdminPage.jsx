@@ -6,7 +6,7 @@ import { ConfirmModal, Modal } from '../components/Modal.jsx';
 import { ModelistPicker } from '../components/ModelistPicker.jsx';
 import { DisciplineChips } from '../components/DisciplineChips.jsx';
 import { EventFields } from '../components/EventFields.jsx';
-import { eventDateLabel } from '../text.js';
+import { eventDateLabel, toDateInput } from '../text.js';
 import { ScoringWeightsModal, SCORE_CRITERIA } from '../components/ScoringWeightsModal.jsx';
 import { CancelButton, EditEntryButton, LockButton, PickWinnerButton, RemoveButton, SaveButton, UnlockButton } from '../components/IconButtons.jsx';
 import { Shell } from '../main.jsx';
@@ -107,6 +107,7 @@ function ModelistEditModal({ modelist, actorRole, onSave, onClose }) {
           <label>Correo electrónico<input name="email" type="email" defaultValue={modelist.email || ''} /></label>
           <label>Teléfono<input name="phone" defaultValue={modelist.phone || ''} /></label>
           <div className="grid">
+            <label>Fecha de nacimiento<input name="birthDate" type="date" defaultValue={toDateInput(modelist.birthDate)} /></label>
             <label>Ciudad<input name="city" defaultValue={modelist.city || ''} /></label>
             <label>Estado<input name="state" defaultValue={modelist.state || ''} /></label>
             <label>País<input name="country" defaultValue={modelist.country || ''} /></label>
@@ -1467,11 +1468,11 @@ export function AdminPage() {
         </div>
         <table className="table">
           <thead>
-            <tr><th>Nombre</th><th>Correo</th><th>Teléfono</th><th>País</th><th>Rol</th><th></th></tr>
+            <tr><th>Nombre</th><th>Correo</th><th>Teléfono</th><th>País</th><th>Cumpleaños</th><th>Rol</th><th></th></tr>
           </thead>
           <tbody>
             {pagedModelists.length === 0 ? (
-              <tr><td colSpan="6" style={{ textAlign: 'center', color: 'var(--muted)', padding: '1rem' }}>Sin modelistas que coincidan con la búsqueda.</td></tr>
+              <tr><td colSpan="7" style={{ textAlign: 'center', color: 'var(--muted)', padding: '1rem' }}>Sin modelistas que coincidan con la búsqueda.</td></tr>
             ) : pagedModelists.map((m) => {
               const targetRank = ROLE_RANK[m.systemRole] ?? 0;
               const canEdit = actorRank >= ROLE_RANK.admin && (actorRank >= ROLE_RANK.super_admin || targetRank < ROLE_RANK.super_admin);
@@ -1481,6 +1482,7 @@ export function AdminPage() {
                   <td>{m.email}</td>
                   <td>{m.phone || '—'}</td>
                   <td>{m.country || '—'}</td>
+                  <td>{m.birthDate ? new Date(m.birthDate).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td>
                   <td><span className="badge">{ROLE_LABELS[m.systemRole] || m.systemRole}</span></td>
                   <td>
                     {canEdit && (

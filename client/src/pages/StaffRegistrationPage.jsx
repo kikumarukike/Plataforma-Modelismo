@@ -112,6 +112,7 @@ export function StaffRegistrationPage() {
       payload.modelistState = form.get('modelistState');
       payload.modelistCountry = form.get('modelistCountry');
       payload.modelistClub = form.get('modelistClub');
+      payload.modelistBirthDate = form.get('modelistBirthDate') || undefined;
     } else {
       return setMessage('Selecciona un modelista existente o crea uno nuevo.');
     }
@@ -366,6 +367,7 @@ export function StaffRegistrationPage() {
               <label>Correo electrónico<input name="modelistEmail" type="email" /></label>
               <label>Teléfono<input name="modelistPhone" /></label>
               <div className="grid">
+                <label>Fecha de nacimiento<input name="modelistBirthDate" type="date" /></label>
                 <label>Ciudad<input name="modelistCity" /></label>
                 <label>Estado<input name="modelistState" /></label>
                 <label>País<input name="modelistCountry" /></label>

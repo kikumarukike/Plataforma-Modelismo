@@ -5,11 +5,12 @@ import { Modelist } from '../models/Modelist.js';
 import { buildChangeDescription, logAudit } from '../utils/audit.js';
 import { sendPasswordResetEmail, emailEnabled } from '../utils/email.js';
 import { issueEmailToken } from '../utils/emailTokens.js';
+import { parseDateOnly } from '../utils/dates.js';
 
 export const modelistsRouter = express.Router();
 
 const SYSTEM_ROLE_RANK = { super_admin: 3, admin: 2, event_admin: 1, modelist: 0 };
-const PUBLIC_FIELDS = 'name email phone city state country club systemRole';
+const PUBLIC_FIELDS = 'name email phone city state country club birthDate systemRole';
 
 modelistsRouter.get('/', requireAuth, requireRole('modelist'), requireStaff(), async (req, res, next) => {
   try {
@@ -20,7 +21,7 @@ modelistsRouter.get('/', requireAuth, requireRole('modelist'), requireStaff(), a
   }
 });
 
-const MODELIST_WRITE_FIELDS = ['name', 'email', 'phone', 'city', 'state', 'country', 'club'];
+const MODELIST_WRITE_FIELDS = ['name', 'email', 'phone', 'city', 'state', 'country', 'club', 'birthDate'];
 
 modelistsRouter.post('/', requireAuth, requireRole('modelist'), requireStaff(), async (req, res, next) => {
   try {
@@ -28,6 +29,7 @@ modelistsRouter.post('/', requireAuth, requireRole('modelist'), requireStaff(), 
     const data = Object.fromEntries(
       MODELIST_WRITE_FIELDS.filter((f) => req.body[f] !== undefined).map((f) => [f, req.body[f]])
     );
+    if (data.birthDate) data.birthDate = parseDateOnly(data.birthDate);
     const modelist = await Modelist.findOneAndUpdate(
       { email: data.email },
       { ...data, email: data.email || undefined, phone: data.phone || undefined },
@@ -105,6 +107,7 @@ modelistsRouter.patch('/:modelistId', requireAuth, requireRole('modelist'), requ
 
     const { systemRole, ...profileFields } = req.body;
     const update = { ...profileFields };
+    if (update.birthDate !== undefined) update.birthDate = update.birthDate ? parseDateOnly(update.birthDate) : null;
 
     if (systemRole !== undefined) {
       const newRank = SYSTEM_ROLE_RANK[systemRole] ?? -1;

@@ -9,6 +9,7 @@ import { clearRefreshCookie, issueRefreshToken, rotateRefreshToken, setRefreshCo
 import { verifyCaptcha } from '../utils/captcha.js';
 import { issueEmailToken, consumeEmailToken } from '../utils/emailTokens.js';
 import { sendVerificationEmail, sendPasswordResetEmail, emailEnabled } from '../utils/email.js';
+import { parseDateOnly } from '../utils/dates.js';
 
 export const modelistAuthRouter = express.Router();
 
@@ -27,6 +28,7 @@ function publicModelist(modelist, isEventAdmin = false) {
     state: modelist.state,
     country: modelist.country,
     club: modelist.club,
+    birthDate: modelist.birthDate,
     systemRole: modelist.systemRole,
     emailVerified: modelist.emailVerified ?? false,
     isEventAdmin,
@@ -69,7 +71,7 @@ modelistAuthRouter.post('/register', async (req, res, next) => {
 
     const modelist = await Modelist.findOneAndUpdate(
       { _id: existing?._id || new mongoose.Types.ObjectId() },
-      { name: req.body.name, email, phone, city: req.body.city, state: req.body.state, country: req.body.country, club: req.body.club, passwordHash },
+      { name: req.body.name, email, phone, city: req.body.city, state: req.body.state, country: req.body.country, club: req.body.club, birthDate: req.body.birthDate ? parseDateOnly(req.body.birthDate) : undefined, passwordHash },
       { new: true, upsert: true, runValidators: true }
     );
 
@@ -265,6 +267,7 @@ modelistAuthRouter.patch('/me', requireAuth, requireRole('modelist'), async (req
       state: req.body.state,
       country: req.body.country,
       club: req.body.club,
+      birthDate: req.body.birthDate ? parseDateOnly(req.body.birthDate) : null,
     });
     if (emailChanged) {
       modelist.emailVerified = false;
