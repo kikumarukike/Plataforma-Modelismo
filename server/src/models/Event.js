@@ -48,6 +48,7 @@ const eventSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     date: { type: Date, required: true },
+    endDate: { type: Date },
     location: { type: String, required: true, trim: true },
     registrationOpen: { type: Boolean, default: true },
     judgingOpen: { type: Boolean, default: false },

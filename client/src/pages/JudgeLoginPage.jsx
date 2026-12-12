@@ -5,7 +5,7 @@ import { setJudgeSession } from '../auth.js';
 import { Shell } from '../main.jsx';
 import { PasswordInput } from '../components/PasswordInput.jsx';
 import { usePending } from '../hooks.js';
-import { ellipsize } from '../text.js';
+import { ellipsize, eventDateLabel } from '../text.js';
 
 export function JudgeLoginPage() {
   const [events, setEvents] = useState([]);
@@ -49,7 +49,7 @@ export function JudgeLoginPage() {
             {events.length === 0
               ? <p style={{ color: 'var(--muted)', margin: '0.25rem 0 0' }}>No hay eventos programados para hoy.</p>
               : <select name="eventId" required>
-                  {events.map((e) => <option key={e._id} value={e._id}>{ellipsize(`${e.name} — ${new Date(e.date).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}`)}</option>)}
+                  {events.map((e) => <option key={e._id} value={e._id}>{ellipsize(`${e.name} — ${eventDateLabel(e, 'long')}`)}</option>)}
                 </select>
             }
           </label>

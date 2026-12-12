@@ -6,6 +6,7 @@ import { ConfirmModal, Modal } from '../components/Modal.jsx';
 import { ModelistPicker } from '../components/ModelistPicker.jsx';
 import { DisciplineChips } from '../components/DisciplineChips.jsx';
 import { EventFields } from '../components/EventFields.jsx';
+import { eventDateLabel } from '../text.js';
 import { ScoringWeightsModal, SCORE_CRITERIA } from '../components/ScoringWeightsModal.jsx';
 import { CancelButton, EditEntryButton, LockButton, PickWinnerButton, RemoveButton, SaveButton, UnlockButton } from '../components/IconButtons.jsx';
 import { Shell } from '../main.jsx';
@@ -789,7 +790,7 @@ export function AdminPage() {
                 <select value={eventId} onChange={(e) => setEventId(e.target.value)}>
                   {events.map((event) => (
                     <option key={event._id} value={event._id}>
-                      {event.name} — {new Date(event.date).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      {event.name} — {eventDateLabel(event)}
                     </option>
                   ))}
                 </select>

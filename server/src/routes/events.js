@@ -59,16 +59,18 @@ eventsRouter.get('/', async (req, res, next) => {
     if (req.query.includeInactive !== 'true') filter.isActive = { $ne: false };
     let sort = '-date';
     if (req.query.from || req.query.to) {
-      filter.date = {};
-      if (req.query.from) {
-        const from = new Date(req.query.from);
-        if (!isNaN(from)) { filter.date.$gte = from; sort = 'date'; }
-      }
+      // Un evento multi-día está vigente durante todo su rango [date, endDate]:
+      // empieza a más tardar en `to` y no ha terminado a más tardar en `from`.
+      const conds = [];
       if (req.query.to) {
         const to = new Date(req.query.to);
-        if (!isNaN(to)) { filter.date.$lte = to; sort = 'date'; }
+        if (!isNaN(to)) conds.push({ date: { $lte: to } });
       }
-      if (!Object.keys(filter.date).length) delete filter.date;
+      if (req.query.from) {
+        const from = new Date(req.query.from);
+        if (!isNaN(from)) conds.push({ $or: [{ endDate: { $gte: from } }, { date: { $gte: from } }] });
+      }
+      if (conds.length) { filter.$and = conds; sort = 'date'; }
     }
     const events = await Event.find(filter).select('-judges -eventAdmins').sort(sort).lean();
     res.json(events.map(stripUnpublishedWinners));
@@ -82,9 +84,18 @@ eventsRouter.post('/', requireAuth, requireRole('modelist'), requireSystemRole('
     const data = Object.fromEntries(
       EVENT_CREATE_FIELDS.filter((f) => req.body[f] !== undefined).map((f) => [f, req.body[f]])
     );
+    const startDate = parseEventDate(req.body.date);
+    const endDate = req.body.endDate ? parseEventDate(req.body.endDate) : undefined;
+    if (req.body.endDate && isNaN(endDate)) {
+      return res.status(400).json({ message: 'La fecha de fin del evento no es válida.' });
+    }
+    if (endDate && endDate < startDate) {
+      return res.status(400).json({ message: 'La fecha de fin no puede ser anterior a la de inicio.' });
+    }
     const event = await Event.create({
       ...data,
-      date: parseEventDate(req.body.date),
+      date: startDate,
+      endDate,
       eventAdmins: [{ modelist: req.user.modelist }],
     });
     res.status(201).json(event);
@@ -113,7 +124,7 @@ eventsRouter.get('/:eventId/full', requireAuth, requireRole('modelist'), require
   }
 });
 
-const EVENT_PATCHABLE_FIELDS = ['name', 'date', 'location', 'registrationOpen', 'judgingOpen', 'judgesCount', 'preselectCount', 'isActive'];
+const EVENT_PATCHABLE_FIELDS = ['name', 'date', 'endDate', 'location', 'registrationOpen', 'judgingOpen', 'judgesCount', 'preselectCount', 'isActive'];
 const EVENT_CREATE_FIELDS = ['name', 'date', 'location', 'judgesCount', 'preselectCount', 'codePrefix', 'registrationOpen', 'judgingOpen'];
 
 // Hasta que se generan los resultados oficiales, los ganadores de premios especiales son privados.
@@ -135,10 +146,23 @@ eventsRouter.patch('/:eventId', requireAuth, requireRole('modelist'), requireEve
 
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      if (newDate < today) {
+      const sameDay = newDate.toDateString() === new Date(event.date).toDateString();
+      if (newDate < today && !sameDay) {
         return res.status(400).json({ message: 'La fecha del evento no puede ser anterior a la fecha actual.' });
       }
       req.body.date = newDate;
+    }
+
+    if (req.body.endDate !== undefined) {
+      const endDate = req.body.endDate ? parseEventDate(req.body.endDate) : null;
+      if (req.body.endDate && isNaN(endDate)) {
+        return res.status(400).json({ message: 'La fecha de fin del evento no es válida.' });
+      }
+      const effectiveStart = req.body.date !== undefined ? req.body.date : event.date;
+      if (endDate && endDate < new Date(effectiveStart)) {
+        return res.status(400).json({ message: 'La fecha de fin no puede ser anterior a la de inicio.' });
+      }
+      req.body.endDate = endDate;
     }
 
     for (const field of EVENT_PATCHABLE_FIELDS) {
