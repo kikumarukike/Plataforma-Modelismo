@@ -387,12 +387,34 @@ eventsRouter.post('/:eventId/judges', requireAuth, requireRole('modelist'), requ
 
 eventsRouter.delete('/:eventId/judges/:judgeId', requireAuth, requireRole('modelist'), requireEventAdmin(), async (req, res, next) => {
   try {
-    if (resultsLocked(await Event.findById(req.params.eventId), res)) return;
-    const event = await Event.findByIdAndUpdate(
-      req.params.eventId,
-      { $pull: { judges: { _id: req.params.judgeId } } },
-      { new: true }
-    );
+    const event = await Event.findById(req.params.eventId);
+    if (!event) return res.status(404).json({ message: 'Evento no encontrado.' });
+    if (resultsLocked(event, res)) return;
+
+    const judgeSub = event.judges.id(req.params.judgeId);
+    const modelistId = judgeSub?.modelist;
+
+    event.judges = event.judges.filter((j) => String(j._id) !== String(req.params.judgeId));
+    await event.save();
+
+    if (modelistId) {
+      const affected = await JudgeAssignment.find({ event: event._id, judge: modelistId }).select('category').lean();
+      const categoryIds = [...new Set(affected.map((a) => String(a.category)))];
+
+      await Promise.all([
+        JudgeAssignment.deleteMany({ event: event._id, judge: modelistId }),
+        PreSelection.deleteMany({ event: event._id, judge: modelistId }),
+        Score.deleteMany({ event: event._id, judge: modelistId }),
+      ]);
+
+      const preselectCount = event.preselectCount ?? 5;
+      if (preselectCount > 0) {
+        for (const categoryId of categoryIds) {
+          await recomputeFinalists(event._id, categoryId, preselectCount);
+        }
+      }
+    }
+
     res.json(event);
   } catch (error) {
     next(error);
@@ -656,6 +678,52 @@ eventsRouter.delete('/:eventId/assignments/:assignmentId', requireAuth, requireR
   }
 });
 
+async function recomputeFinalists(eventId, categoryId, preselectCount) {
+  const [allAssignments, allSelections] = await Promise.all([
+    JudgeAssignment.find({ event: eventId, category: categoryId }).lean(),
+    PreSelection.find({ event: eventId, category: categoryId }).lean(),
+  ]);
+
+  const assignedJudgeIds = new Set(allAssignments.map((a) => String(a.judge)));
+  const validSelections = allSelections.filter((s) => assignedJudgeIds.has(String(s.judge)));
+  const allSubmitted = allAssignments.length > 0 && allAssignments.length === validSelections.length;
+
+  if (!allSubmitted) {
+    await Entry.updateMany(
+      { event: eventId, category: categoryId, isFinalist: true },
+      { $set: { isFinalist: false, finalistByTie: false, preselectVotes: 0 } }
+    );
+    return false;
+  }
+
+  const votes = new Map();
+  for (const sel of validSelections) {
+    for (const entryId of sel.entries) {
+      const key = String(entryId);
+      votes.set(key, (votes.get(key) || 0) + 1);
+    }
+  }
+  const sortedVotes = Array.from(votes.entries()).sort((a, b) => b[1] - a[1]);
+  const cutoff = Math.min(preselectCount, sortedVotes.length);
+  const top = sortedVotes.slice(0, cutoff);
+  const boundaryVotes = cutoff < sortedVotes.length ? sortedVotes[cutoff - 1]?.[1] : null;
+  const tied = boundaryVotes === null ? [] : sortedVotes.slice(cutoff).filter(([, v]) => v === boundaryVotes);
+
+  await Entry.updateMany(
+    { event: eventId, category: categoryId },
+    { $set: { isFinalist: false, finalistByTie: false, preselectVotes: 0 } }
+  );
+  await Promise.all([
+    ...top.map(([entryId, voteCount]) =>
+      Entry.findByIdAndUpdate(entryId, { $set: { isFinalist: true, finalistByTie: false, preselectVotes: voteCount } })
+    ),
+    ...tied.map(([entryId, voteCount]) =>
+      Entry.findByIdAndUpdate(entryId, { $set: { isFinalist: true, finalistByTie: true, preselectVotes: voteCount } })
+    ),
+  ]);
+  return true;
+}
+
 eventsRouter.post('/:eventId/categories/:categoryId/preselect', requireAuth, requireRole('judge'), async (req, res, next) => {
   try {
     const judgeId = req.user.modelist;
@@ -693,40 +761,7 @@ eventsRouter.post('/:eventId/categories/:categoryId/preselect', requireAuth, req
       { new: true, upsert: true }
     );
 
-    const [allAssignments, allSelections] = await Promise.all([
-      JudgeAssignment.find({ event: req.params.eventId, category: req.params.categoryId }).lean(),
-      PreSelection.find({ event: req.params.eventId, category: req.params.categoryId }).lean(),
-    ]);
-
-    const allSubmitted = allAssignments.length > 0 && allAssignments.length === allSelections.length;
-
-    if (allSubmitted) {
-      const votes = new Map();
-      for (const sel of allSelections) {
-        for (const entryId of sel.entries) {
-          const key = String(entryId);
-          votes.set(key, (votes.get(key) || 0) + 1);
-        }
-      }
-      const sortedVotes = Array.from(votes.entries()).sort((a, b) => b[1] - a[1]);
-      const cutoff = Math.min(preselectCount, sortedVotes.length);
-      const top = sortedVotes.slice(0, cutoff);
-      const boundaryVotes = cutoff < sortedVotes.length ? sortedVotes[cutoff - 1]?.[1] : null;
-      const tied = boundaryVotes === null ? [] : sortedVotes.slice(cutoff).filter(([, v]) => v === boundaryVotes);
-
-      await Entry.updateMany(
-        { event: req.params.eventId, category: req.params.categoryId },
-        { $set: { isFinalist: false, finalistByTie: false, preselectVotes: 0 } }
-      );
-      await Promise.all([
-        ...top.map(([entryId, voteCount]) =>
-          Entry.findByIdAndUpdate(entryId, { $set: { isFinalist: true, finalistByTie: false, preselectVotes: voteCount } })
-        ),
-        ...tied.map(([entryId, voteCount]) =>
-          Entry.findByIdAndUpdate(entryId, { $set: { isFinalist: true, finalistByTie: true, preselectVotes: voteCount } })
-        ),
-      ]);
-    }
+    const allSubmitted = await recomputeFinalists(req.params.eventId, req.params.categoryId, preselectCount);
 
     res.json({ selection, allSubmitted });
   } catch (error) {
