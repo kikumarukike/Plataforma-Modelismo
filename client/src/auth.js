@@ -7,7 +7,7 @@ const JUDGE_REFRESH_TOKEN_KEY = 'judgeRefreshToken';
 
 function readStorage(key, parse = false) {
   try {
-    const value = sessionStorage.getItem(key);
+    const value = localStorage.getItem(key) ?? sessionStorage.getItem(key);
     if (!value) return null;
     return parse ? JSON.parse(value) : value;
   } catch { return null; }
@@ -15,8 +15,9 @@ function readStorage(key, parse = false) {
 
 function writeStorage(key, value, stringify = false) {
   try {
-    if (value == null) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, stringify ? JSON.stringify(value) : value);
+    sessionStorage.removeItem(key);
+    if (value == null) localStorage.removeItem(key);
+    else localStorage.setItem(key, stringify ? JSON.stringify(value) : value);
   } catch { /* ignore */ }
 }
 
