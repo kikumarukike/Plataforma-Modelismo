@@ -16,7 +16,7 @@ export function weightedScore(score, weights) {
 }
 
 export async function getCategoryResults(eventId, categoryId, scoringWeights, { allCheckedIn = false } = {}) {
-  const filter = { event: eventId, category: categoryId };
+  const filter = { event: eventId, category: categoryId, disqualified: { $ne: true } };
   if (allCheckedIn) filter.checkedIn = true;
   else filter.isFinalist = true;
   const finalistEntries = await Entry.find(filter)

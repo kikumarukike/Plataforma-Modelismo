@@ -81,7 +81,19 @@ function categoryTable(doc, event, subtitle, cat) {
     doc.save().moveTo(MARGIN, doc.y - 3).lineTo(doc.page.width - MARGIN, doc.y - 3)
       .lineWidth(0.4).stroke('#e2e8f0').restore();
   }
-  if (!cat.placements.length) {
+  for (const d of cat.disqualified || []) {
+    ensureSpace(doc, event, subtitle, ROW_H + 6);
+    tableRow(doc, [
+      { w: 36, text: 'DQ' },
+      { w: 76, text: d.displayCode },
+      { w: 195, text: `${d.title} — Descalificado${d.reason && d.reason !== 'Descalificado' ? ` (${d.reason})` : ''}` },
+      { w: 160, text: d.modelist },
+      { w: 45, text: '—', align: 'right' },
+    ]);
+    doc.save().moveTo(MARGIN, doc.y - 3).lineTo(doc.page.width - MARGIN, doc.y - 3)
+      .lineWidth(0.4).stroke('#e2e8f0').restore();
+  }
+  if (!cat.placements.length && !(cat.disqualified || []).length) {
     doc.font('Helvetica-Oblique').fontSize(9).fillColor('#64748b').text('Sin calificaciones.');
     doc.fillColor('black');
   }

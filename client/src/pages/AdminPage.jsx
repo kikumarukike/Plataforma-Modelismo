@@ -1411,7 +1411,7 @@ export function AdminPage() {
                           {cat.category.number ? `${cat.category.number} · ` : ''}{cat.category.name}
                           <small style={{ color: 'var(--muted)', fontWeight: 400, marginLeft: '0.5rem' }}>({cat.present} presentes)</small>
                         </h3>
-                        {cat.placements.length === 0 ? (
+                        {cat.placements.length === 0 && !(cat.disqualified || []).length ? (
                           <p style={{ color: 'var(--muted)', margin: 0, fontSize: '0.9rem' }}>Sin calificaciones.</p>
                         ) : (
                           <table className="table">
@@ -1427,6 +1427,15 @@ export function AdminPage() {
                                   <td>{p.title}</td>
                                   <td>{p.modelist}</td>
                                   <td>{p.weightedAverage != null ? p.weightedAverage.toFixed(2) : '—'}</td>
+                                </tr>
+                              ))}
+                              {(cat.disqualified || []).map((d) => (
+                                <tr key={`dq-${d.displayCode}`} style={{ color: '#991b1b' }}>
+                                  <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>DQ</td>
+                                  <td><code>{d.displayCode}</code></td>
+                                  <td>{d.title} — Descalificado{d.reason && d.reason !== 'Descalificado' ? ` (${d.reason})` : ''}</td>
+                                  <td>{d.modelist}</td>
+                                  <td>—</td>
                                 </tr>
                               ))}
                             </tbody>

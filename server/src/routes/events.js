@@ -1284,6 +1284,8 @@ async function buildResultsData(event) {
     if (!present) continue;
     const skipCut = preselectCount === 0 || present <= preselectCount;
     const placements = await getCategoryResults(event._id, cat._id, cat.scoringWeights, { allCheckedIn: skipCut });
+    const disqualified = await Entry.find({ event: event._id, category: cat._id, disqualified: true })
+      .select('title displayCode checkInCode disqualifiedReason modelist').populate('modelist', 'name').lean();
     categories.push({
       category: { _id: cat._id, number: cat.number, name: cat.name },
       present,
@@ -1294,6 +1296,12 @@ async function buildResultsData(event) {
         modelist: r.entry.modelist?.name || '—',
         weightedAverage: r.weightedAverage,
         finalistByTie: r.entry.finalistByTie || false,
+      })),
+      disqualified: disqualified.map((d) => ({
+        displayCode: d.displayCode || d.checkInCode,
+        title: d.title,
+        modelist: d.modelist?.name || '—',
+        reason: d.disqualifiedReason || 'Descalificado',
       })),
     });
   }

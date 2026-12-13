@@ -20,6 +20,8 @@ const entrySchema = new mongoose.Schema(
     finalistByTie: { type: Boolean, default: false },
     preselectVotes: { type: Number, default: 0 },
     placement: { type: Number, default: null },
+    disqualified: { type: Boolean, default: false },
+    disqualifiedReason: { type: String, trim: true },
   },
   { timestamps: true }
 );
