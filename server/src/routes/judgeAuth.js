@@ -42,7 +42,7 @@ judgeAuthRouter.post('/login', async (req, res, next) => {
 judgeAuthRouter.post('/refresh', async (req, res, next) => {
   try {
     const oldToken = req.cookies?.refreshToken || req.headers['x-refresh-token'] || req.body?.refreshToken;
-    const rotation = await rotateRefreshToken(oldToken, res);
+    const rotation = await rotateRefreshToken(oldToken, res, 'judge');
 
     if (!rotation) {
       return res.status(401).json({ message: 'Sesión expirada. Por favor inicia sesión nuevamente.' });

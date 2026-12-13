@@ -30,9 +30,14 @@ export function clearRefreshCookie(res) {
   res.clearCookie('refreshToken', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/api' });
 }
 
-export async function rotateRefreshToken(oldToken, res) {
+export async function rotateRefreshToken(oldToken, res, expectedRole) {
+  const existing = await RefreshToken.findOne({ token: oldToken }).lean();
+  if (!existing || existing.expiresAt < new Date() || (expectedRole && existing.role !== expectedRole)) {
+    clearRefreshCookie(res);
+    return null;
+  }
   const record = await RefreshToken.findOneAndDelete({ token: oldToken });
-  if (!record || record.expiresAt < new Date()) {
+  if (!record) {
     clearRefreshCookie(res);
     return null;
   }

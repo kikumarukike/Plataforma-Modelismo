@@ -2,7 +2,7 @@ import { CalendarDays, ClipboardCheck, Medal, ShieldCheck, Users } from 'lucide-
 import { useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { api } from './api.js';
-import { getModelistProfile, getModelistRefreshToken, onSessionChange, setModelistSession } from './auth.js';
+import { getJudgeProfile, getModelistProfile, getModelistRefreshToken, onSessionChange, setModelistSession } from './auth.js';
 import { Shell } from './main.jsx';
 import { AdminPage } from './pages/AdminPage.jsx';
 import { CheckInPage } from './pages/CheckInPage.jsx';
@@ -31,7 +31,8 @@ function RequireAuth({ children, requireRole }) {
   useEffect(() => {
     if (status !== 'checking') return;
     const refreshToken = getModelistRefreshToken();
-    api.post('/modelist-auth/refresh', refreshToken ? { refreshToken } : {}, { _retry: true })
+    if (!refreshToken || getJudgeProfile()) { setStatus('denied'); return; }
+    api.post('/modelist-auth/refresh', { refreshToken }, { _retry: true })
       .then(({ data }) => {
         setModelistSession(data.accessToken, data.modelist, data.refreshToken);
         setProfile(data.modelist);

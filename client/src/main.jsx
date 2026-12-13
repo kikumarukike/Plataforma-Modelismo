@@ -5,7 +5,7 @@ import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-
 import { App } from './App.jsx';
 import { PendingBar } from './components/PendingBar.jsx';
 import { api } from './api.js';
-import { clearSession, getAccessToken, getModelistProfile, getModelistRefreshToken, onSessionChange, setModelistSession } from './auth.js';
+import { clearSession, getAccessToken, getJudgeProfile, getModelistProfile, getModelistRefreshToken, onSessionChange, setModelistSession } from './auth.js';
 import './styles.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -45,9 +45,8 @@ export function Shell({ children }) {
   useEffect(() => setMenuOpen(false), [location.pathname]);
 
   useEffect(() => {
-    if (!getModelistProfile()) {
-      const refreshToken = getModelistRefreshToken();
-      api.post('/modelist-auth/refresh', refreshToken ? { refreshToken } : {}, { _retry: true })
+    if (!getModelistProfile() && !getJudgeProfile() && getModelistRefreshToken()) {
+      api.post('/modelist-auth/refresh', { refreshToken: getModelistRefreshToken() }, { _retry: true })
         .then(({ data }) => setModelistSession(data.accessToken, data.modelist, data.refreshToken))
         .catch(() => {});
     }
