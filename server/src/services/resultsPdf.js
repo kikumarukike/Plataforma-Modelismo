@@ -95,7 +95,10 @@ export function buildResultsPDF(event, data, res) {
   doc.pipe(res);
 
   const dateStr = event.date ? new Date(event.date).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-  const subtitle = `Resultados del evento${dateStr ? ` — ${dateStr}` : ''}${data.resultsGeneratedAt ? ` · Generados ${new Date(data.resultsGeneratedAt).toLocaleString('es-MX', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}`;
+  const generatedStr = data.resultsGeneratedAt ? ` · Generados ${new Date(data.resultsGeneratedAt).toLocaleString('es-MX', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '';
+  const subtitle = data.partial
+    ? `RESULTADOS PARCIALES${dateStr ? ` — ${dateStr}` : ''} · al ${new Date().toLocaleString('es-MX', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`
+    : `Resultados del evento${dateStr ? ` — ${dateStr}` : ''}${generatedStr}`;
 
   addPage(doc, event, subtitle);
 

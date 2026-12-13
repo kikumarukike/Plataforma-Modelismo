@@ -1247,6 +1247,11 @@ export function AdminPage() {
             <CollapsibleSection title="Estado del jueceo" defaultOpen={false}>
               <div className="actions" style={{ marginBottom: '1rem' }}>
                 <button type="button" className="secondary compact" onClick={() => api.get(`/events/${eventId}/judging-status`).then((r) => setJudgingStatus(r.data))}>Actualizar estado</button>
+                {!selectedEvent?.resultsGenerated && (
+                  <button type="button" className="secondary compact" onClick={() => openPdf(`/events/${eventId}/results.pdf`, setToast)}>
+                    Imprimir resultados actuales
+                  </button>
+                )}
                 {(() => {
                   if (selectedEvent?.resultsGenerated) {
                     return <span className="badge" style={{ background: '#dcfce7', color: '#166534', border: '1px solid #86efac' }}>✓ Resultados generados — evento cerrado</span>;
@@ -1260,7 +1265,7 @@ export function AdminPage() {
                       ? 'Faltan jueces por cerrar sus calificaciones (o categorías sin jueces con modelos presentes)'
                       : awardsPending.length > 0
                         ? `Premios sin ganador: ${awardsPending.map((a) => a.name).join(', ')}`
-                        : 'Cierra el evento y genera los resultados — no hay vuelta atrás';
+                        : 'Cierra el evento y genera los resultados — acción irreversible';
                   return (
                     <button
                       type="button"
@@ -1268,9 +1273,9 @@ export function AdminPage() {
                       disabled={!ready}
                       title={reason}
                       onClick={() => setPendingConfirm({
-                        title: 'Generar resultados',
-                        message: '¿Cerrar el evento y generar los resultados? Esta acción es definitiva: las calificaciones, la asignación de jueces y los premios especiales ya no podrán modificarse.',
-                        confirmLabel: 'Generar resultados',
+                        title: 'Finalizar evento',
+                        message: '¿Finalizar el evento y generar los resultados? ESTA ACCIÓN ES IRREVERSIBLE: las calificaciones, la asignación de jueces y los premios especiales ya no podrán modificarse.',
+                        confirmLabel: 'Finalizar evento',
                         danger: true,
                         onConfirm: async () => {
                           try {
@@ -1278,14 +1283,14 @@ export function AdminPage() {
                             applyEventUpdate(res.data);
                             const r = await api.get(`/events/${eventId}/results`);
                             setResultsData(r.data);
-                            setToast('Resultados generados. El evento quedó cerrado.');
+                            setToast('Evento finalizado. Los resultados quedaron cerrados.');
                           } catch (err) {
-                            setToast(err.response?.data?.message || 'No se pudieron generar los resultados.');
+                            setToast(err.response?.data?.message || 'No se pudo finalizar el evento.');
                           }
                         },
                       })}
                     >
-                      Generar resultados
+                      Finalizar evento
                     </button>
                   );
                 })()}

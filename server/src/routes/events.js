@@ -1329,6 +1329,7 @@ eventsRouter.get('/:eventId/results.pdf', requireAuth, requireRole('modelist'), 
 
     const data = await buildResultsData(event);
     data.resultsGeneratedAt = event.resultsGeneratedAt;
+    data.partial = !event.resultsGenerated || req.query.partial === '1';
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="resultados-${event.codePrefix || 'evento'}.pdf"`);
     buildResultsPDF(event, data, res);
